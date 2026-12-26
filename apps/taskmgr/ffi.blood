@@ -3,6 +3,10 @@ namespace taskmgr
 pub extern service TmHost {
     fn init(host: u64, w_pt: u32, h_pt: u32) -> u64 = "tm_init"
     fn shutdown() = "tm_shutdown"
+    fn cli() -> u64 = "tm_cli"
+    fn shot_path(mut out: [u8]) -> u64 = "tm_shot_path"
+    fn shot_due() -> u64 = "tm_shot_due"
+    fn shot_done(ok: u64) = "tm_shot_done"
     fn poll_gen() -> u64 = "tm_poll_gen"
     fn snap_begin() -> u64 = "tm_snap_begin"
     fn get_i64(cat: u32, a: u32, b: u32) -> i64 = "tm_get_i64"
@@ -25,6 +29,14 @@ pub fn c_str(cat: u32, a: u32, b: u32) -> str needs { TmHost } {
             let clamped = if n > 2048u64 { 2048u64 } else { n }
             std.text.from_utf8_lossy(scratch[0u64..clamped])
         }
+    }
+}
+
+pub fn c_shot_path() -> str needs { TmHost } {
+    provide { std.mem.Arena } {
+        let scratch: [u8] = std.slice.new<u8>(1024u64, 0u8)
+        let n = TmHost.shot_path(mut scratch)
+        if n == 0u64 { "" } else { std.text.from_utf8_lossy(scratch[0u64..n]) }
     }
 }
 

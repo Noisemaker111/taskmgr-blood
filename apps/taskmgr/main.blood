@@ -3367,6 +3367,10 @@ pub fn main() -> u8 {
 }
 
 pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
+    let cli: u64 = TmHost.cli()
+    if cli != 0u64 { return (cli - 1u64).to_u8() }
+    let shot: str = c_shot_path()
+    let shot_ok: bool = true
     let sh = ui.Window.open(1200.0, 900.0, "Task Manager", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard { unified_toolbar: true, min_w_pt: 700.0, min_h_pt: 500.0 })
     if !sh.is_open() { return 1u8 }
     let _ = sh.font(FACE_ICONS, "Segoe Fluent Icons", 0u8)
@@ -3854,6 +3858,15 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
         if !(kind is ui.engine.FrameKind.Idle) || sh.has_pending_submit() {
             let _ = sh.present(mut w, kind, w.wants_frame())
         }
+        if shot.len > 0u64 && TmHost.shot_due() != 0u64 {
+            refresh_snap(mut app, false)
+            w.invalidate()
+            let last = w.step_host(app, mut sh)
+            let _ = sh.present(mut w, last, w.wants_frame())
+            shot_ok = sh.screenshot(shot)
+            TmHost.shot_done(if shot_ok { 1u64 } else { 0u64 })
+            break
+        }
         if app.run_focus_req {
             if app.modal is ModalKind.RunNewTask {
                 let rid: ui.Id = run_field_id()
@@ -3875,5 +3888,5 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
 
     TmHost.shutdown()
     sh.close()
-    0u8
+    if shot_ok { 0u8 } else { 1u8 }
 }

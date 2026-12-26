@@ -145,6 +145,7 @@ static char g_browse_result[2048] = {0};
 
 static SRWLOCK g_ui_lock = SRWLOCK_INIT;
 static bool   g_tray_added = false;
+static bool tm_capturing(void);
 static HICON  g_tray_icon = NULL;
 static int    g_tray_last_px = -1;
 static int    g_tray_last_pct = -1;
@@ -1222,6 +1223,7 @@ static void remove_tray_icon(void) {
 }
 
 void tm_win_update_tray(double cpu_pct) {
+    if (tm_capturing()) return;
     if (g_headless || tm_mock_active()) return;
     HWND hwnd = tm_win_hwnd();
     if (!hwnd) return;
@@ -2119,6 +2121,111 @@ static bool parse_two_ints_w(const wchar_t *s, const wchar_t *seps, int *a, int 
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// Command line
+// ---------------------------------------------------------------------------
+#define TM_VERSION "0.1.0"
+
+static char g_shot_path[1024];  // --screenshot destination (UTF-8); empty = normal run
+static int g_shot_samples = 4;  // one-second readings to collect before capturing
+static uint64_t g_shot_start;
+
+static const wchar_t *const k_tab_names[] = {
+    L"processes", L"performance", L"app-history", L"startup", L"users", L"details", L"services", L"settings"
+};
+
+static bool tm_capturing(void) { return g_shot_path[0] != 0; }
+
+static int tab_from_arg(const wchar_t *v) {
+    for (int i = 0; i < 8; i++)
+        if (_wcsicmp(v, k_tab_names[i]) == 0) return i;
+    int n;
+    return parse_int_w(v, &n) && n >= 0 && n <= 7 ? n : -1;
+}
+
+static const char k_help[] =
+    "taskmgr-blood " TM_VERSION " - Task Manager that draws on the CPU only\n"
+    "\n"
+    "usage: taskmgr-blood [options]\n"
+    "  --tab <name>          processes, performance, app-history, startup, users, details, services, settings\n"
+    "  --sub <n>             Performance page: 0 CPU, 1 Memory, 2+ disks, 18+ networks, 34+ GPUs\n"
+    "  --screenshot <file>   save a PNG of the chosen view without showing a window, then exit\n"
+    "  --delay <samples>     readings to collect before --screenshot (default 4, one per second)\n"
+    "  --admin               restart as administrator (adds per-process network)\n"
+    "  --version             print the version\n"
+    "  --help                print this help\n";
+
+// Writes to redirected output, or to the console that started this GUI program.
+static void cli_print(const char *text) {
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    bool attached = false;
+    if (!out || out == INVALID_HANDLE_VALUE) {
+        if (!AttachConsole(ATTACH_PARENT_PROCESS)) return;
+        attached = true;
+        out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (out == INVALID_HANDLE_VALUE) return;
+    }
+    DWORD n = 0;
+    WriteFile(out, text, (DWORD)strlen(text), &n, NULL);
+    if (attached) {
+        CloseHandle(out);
+        FreeConsole();
+    }
+}
+
+// Before any window exists: 0 = run the app, 1 = handled, 2 = bad usage.
+uint64_t tm_cli(void) {
+    const wchar_t *p = GetCommandLineW();
+    wchar_t arg[2048], val[2048];
+    wchar_t rest[2048] = L"";
+    bool first = true, admin = false;
+    while (p && next_cmd_arg(&p, arg, 2048)) {
+        if (first) { first = false; continue; }
+        if (!wcscmp(arg, L"--help") || !wcscmp(arg, L"-?") || !wcscmp(arg, L"/?")) { cli_print(k_help); return 1; }
+        if (!wcscmp(arg, L"--version")) { cli_print("taskmgr-blood " TM_VERSION "\n"); return 1; }
+        if (!wcscmp(arg, L"--admin")) { admin = true; continue; }
+        if (wcslen(rest) + wcslen(arg) + 4 < 2048) { wcscat(rest, L"\""); wcscat(rest, arg); wcscat(rest, L"\" "); }
+        bool is_tab = !wcscmp(arg, L"--tab"), is_shot = !wcscmp(arg, L"--screenshot"), is_delay = !wcscmp(arg, L"--delay");
+        if (!is_tab && !is_shot && !is_delay) continue;
+        int n = 0;
+        if (!next_cmd_arg(&p, val, 2048) || (is_tab && tab_from_arg(val) < 0) ||
+            (is_delay && (!parse_int_w(val, &n) || n < 1 || n > 600))) {
+            cli_print("taskmgr-blood: bad or missing value; see --help\n");
+            return 2;
+        }
+        if (wcslen(rest) + wcslen(val) + 4 < 2048) { wcscat(rest, L"\""); wcscat(rest, val); wcscat(rest, L"\" "); }
+        if (is_delay) g_shot_samples = n;
+        if (is_shot && !WideCharToMultiByte(CP_UTF8, 0, val, -1, g_shot_path, (int)sizeof(g_shot_path), NULL, NULL)) {
+            cli_print("taskmgr-blood: screenshot path is too long\n");
+            return 2;
+        }
+    }
+    g_shot_start = GetTickCount64();
+    if (!admin) return 0;
+    wchar_t self[1024];
+    if (!GetModuleFileNameW(NULL, self, 1024) ||
+        (INT_PTR)ShellExecuteW(NULL, L"runas", self, rest, NULL, SW_SHOWNORMAL) <= 32) {
+        cli_print("taskmgr-blood: could not restart as administrator\n");
+        return 2;
+    }
+    return 1;
+}
+
+uint64_t tm_shot_path(uint8_t *out, uint64_t cap) {
+    size_t n = strlen(g_shot_path);
+    if (n > cap) return 0;
+    memcpy(out, g_shot_path, n);
+    return n;
+}
+
+uint64_t tm_shot_due(void) { return GetTickCount64() - g_shot_start >= (uint64_t)g_shot_samples * 1000u + 500u; }
+
+void tm_shot_done(uint64_t ok) {
+    cli_print(ok ? "saved screenshot: " : "taskmgr-blood: could not save screenshot: ");
+    cli_print(g_shot_path);
+    cli_print("\n");
+}
+
 static void parse_launch_cfg(LaunchCfg *cfg, uint32_t w_pt) {
     memset(cfg, 0, sizeof(*cfg));
     cfg->nav_open = (w_pt >= 1000);
@@ -2175,13 +2282,19 @@ static void parse_launch_cfg(LaunchCfg *cfg, uint32_t w_pt) {
         } else if (_wcsicmp(arg, L"/n") == 0 || _wcsicmp(arg, L"-n") == 0) {
             cfg->open_run_new = true;
         } else if (wcsncmp(arg, L"--tab=", 6) == 0) {
-            int v;
-            if (parse_int_w(arg + 6, &v) && v >= 0 && v <= 7) { cfg->tab = v; cfg->tab_set = true; }
+            int v = tab_from_arg(arg + 6);
+            if (v >= 0) { cfg->tab = v; cfg->tab_set = true; }
         } else if (wcscmp(arg, L"--tab") == 0) {
             if (next_cmd_arg(&p, val, 2048)) {
-                int v;
-                if (parse_int_w(val, &v) && v >= 0 && v <= 7) { cfg->tab = v; cfg->tab_set = true; }
+                int v = tab_from_arg(val);
+                if (v >= 0) { cfg->tab = v; cfg->tab_set = true; }
             }
+        } else if (wcscmp(arg, L"--screenshot") == 0) {
+            // A capture must not touch saved settings or hand off to a running copy.
+            (void)next_cmd_arg(&p, val, 2048);
+            cfg->opaque = true;
+            cfg->no_persist = true;
+            cfg->allow_multi = true;
         } else if (wcsncmp(arg, L"--sub=", 6) == 0) {
             int v;
             if (parse_int_w(arg + 6, &v) && v >= 0 && v <= 65535) { cfg->sub = v; cfg->sub_set = true; }

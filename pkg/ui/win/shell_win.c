@@ -1425,7 +1425,9 @@ static void parse_win_cmdline(WinShell *s) {
         }
         tok[tn] = L'\0';
         if (first) { first = false; continue; }
-        if (wcscmp(tok, L"--headless-daemon") == 0) {
+        if (wcscmp(tok, L"--screenshot") == 0) {
+            s->hidden = true; // captured from the software surface; never shown
+        } else if (wcscmp(tok, L"--headless-daemon") == 0) {
             s->headless_daemon = true;
             s->custom_headless = true;
         } else if (wcscmp(tok, L"--headless-render") == 0) {
