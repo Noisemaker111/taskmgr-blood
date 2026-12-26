@@ -245,6 +245,8 @@ priv fn set_blk_win(mut v: ui.View<Msg>, key: str, s: App, cw: f32, y_abs: f32) 
         set_exp_check(mut v, "cb_minuse", s, "Minimize on use", s.min_on_use, y0 + step, Msg.ToggleMinOnUse)
         set_div(mut v, "d2")
         set_exp_check(mut v, "cb_hidemin", s, "Hide when minimized", s.hide_min, y0 + step * 2.0, Msg.ToggleHideMin)
+        set_div(mut v, "d3")
+        set_exp_check(mut v, "cb_replace", s, "Open instead of Windows Task Manager (Ctrl+Shift+Esc and taskbar)", s.replaces_windows, y0 + step * 3.0, Msg.ToggleReplaceWindows)
     })
 }
 
@@ -400,7 +402,7 @@ pub fn draw_settings(s: App, mut v: ui.View<Msg>) {
     let dd_x: f32 = set_dd_x(s)
     let set_top: f32 = set_view_top()
     let h_dd: f32 = SET_DD_CARD_H
-    let h_win: f32 = SET_EXP_HDR_H + 3.0 * (SET_CHECK_H + SET_DIV_H)
+    let h_win: f32 = SET_EXP_HDR_H + 4.0 * (SET_CHECK_H + SET_DIV_H)
     let h_other: f32 = SET_EXP_HDR_H + 3.0 * (SET_CHECK_H + SET_DIV_H)
     let h_dump: f32 = SET_EXP_HDR_H
     let h_extra: f32 = SET_EXP_HDR_H + 6.0 * (SET_CHECK_H + SET_DIV_H)

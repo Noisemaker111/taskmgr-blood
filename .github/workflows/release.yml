@@ -80,7 +80,7 @@ jobs:
           ./build.ps1
 
       - name: Check the exe
-        run: ./scripts/check-release.ps1 -Exe taskmgr-blood.exe -Version ${{ steps.plan.outputs.version }} -Window
+        run: ./scripts/check-release.ps1 -Exe taskmgr-blood.exe -Version ${{ steps.plan.outputs.version }} -Window -Replace
 
       - name: Package
         run: ./scripts/package-release.ps1 -Exe taskmgr-blood.exe

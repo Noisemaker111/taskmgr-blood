@@ -159,6 +159,7 @@ pub enum Msg {
     SetDefaultTab { tab: u32 }
     SetUpdateSpeed { ms: i64 }
     ToggleAlwaysOnTop
+    ToggleReplaceWindows
     ToggleMinOnUse
     ToggleHideMin
     ToggleShowFullUser
@@ -443,6 +444,8 @@ pub struct App {
     update_speed_ms: i64 = 1000
     default_tab: u32 = 0u32
     always_on_top: bool = false
+    replaces_windows: bool = false
+    replace_toggle: bool = false
     min_on_use: bool = false
     hide_min: bool = false
     show_full_user: bool = false
