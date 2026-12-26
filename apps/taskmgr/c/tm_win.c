@@ -2124,7 +2124,7 @@ static bool parse_two_ints_w(const wchar_t *s, const wchar_t *seps, int *a, int 
 // ---------------------------------------------------------------------------
 // Command line
 // ---------------------------------------------------------------------------
-#define TM_VERSION "0.1.0"
+#define TM_VERSION "0.1.1"
 
 static char g_shot_path[1024];  // --screenshot destination (UTF-8); empty = normal run
 static int g_shot_samples = 4;  // one-second readings to collect before capturing
