@@ -1,8 +1,11 @@
-# taskmgr-blood
+<h1 align="center">taskmgr-blood</h1>
+<p align="center">A Windows 11 Task Manager that draws on the CPU only, written in <a href="https://github.com/anomalyco/blood">Blood</a>.</p>
+<p align="center">
+  <a href="https://github.com/Noisemaker111/taskmgr-blood/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Noisemaker111/taskmgr-blood?style=flat-square"></a>
+  <a href="https://github.com/Noisemaker111/taskmgr-blood/actions/workflows/release.yml"><img alt="Release build" src="https://img.shields.io/github/actions/workflow/status/Noisemaker111/taskmgr-blood/release.yml?style=flat-square&label=release%20build"></a>
+</p>
 
-A Windows 11 Task Manager replica written in [Blood](https://github.com/anomalyco/blood) that draws with the CPU only: a software rasterizer presented through GDI, text from DirectWrite, no Direct3D.
-
-Forked from [Hona/taskmgr-blood](https://github.com/Hona/taskmgr-blood).
+A software rasterizer presented through GDI, text from DirectWrite, no Direct3D. Forked from [Hona/taskmgr-blood](https://github.com/Hona/taskmgr-blood).
 
 ![Processes tab](docs/processes.png)
 
@@ -12,7 +15,13 @@ Forked from [Hona/taskmgr-blood](https://github.com/Hona/taskmgr-blood).
 
 ## Install
 
-Download `taskmgr-blood.exe` from [Releases](https://github.com/Noisemaker111/taskmgr-blood/releases) and run it. It is a single file for 64-bit Windows 11; there is nothing to install. The exe is not code-signed, so SmartScreen may ask you to confirm the first run.
+Download from the [latest release](https://github.com/Noisemaker111/taskmgr-blood/releases/latest) and run it. It is a single file for 64-bit Windows 11; there is nothing to install. The exe is not code-signed, so SmartScreen may ask you to confirm the first run.
+
+From v0.1.1, releases carry `taskmgr-blood-windows-x64.exe`, the same app zipped, and `SHA256SUMS`. To check a download, compare the line for your file with:
+
+```powershell
+Get-FileHash taskmgr-blood-windows-x64.exe -Algorithm SHA256
+```
 
 It sits beside the built-in Task Manager and does not replace it: Ctrl+Shift+Esc still opens the Windows one.
 
@@ -48,11 +57,15 @@ The search box takes plain keyboard input only: input method editors are turned 
 
 ## Build
 
-Needs Blood 0.0.19 on Windows.
+Needs Blood 0.0.23 on Windows.
 
 ```powershell
 ./build.ps1    # writes taskmgr-blood.exe as a GUI program (no console window)
 ```
+
+## Release
+
+Set `TM_VERSION` in `apps/taskmgr/c/tm_win.c`, add `docs/releases/v<version>.md`, merge, then push the tag `v<version>`. [`release.yml`](.github/workflows/release.yml) builds, checks and publishes; on a pull request it builds and checks only.
 
 ## Layout
 

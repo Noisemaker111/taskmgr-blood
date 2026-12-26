@@ -1,5 +1,6 @@
 name: netflow
 on:
+  workflow_call:
   pull_request:
     paths: ['apps/taskmgr/c/tm_netflow.*', 'tests/netflow_test.c', '.github/workflows/netflow.yml']
   workflow_dispatch:

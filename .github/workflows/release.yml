@@ -1,0 +1,133 @@
+name: release
+
+# Modeled on anomalyco/opencode's release workflow:
+# - build runs repository code with a read-only token and no publishing rights.
+# - publish is the only job that can write; it treats the built files as data and checks them against SHA256SUMS.
+# - a release is created as a draft, filled, then published, and a published release is never overwritten.
+#
+# Release: set TM_VERSION in apps/taskmgr/c/tm_win.c, add docs/releases/v<version>.md, merge,
+# then push the tag v<version> (or run this workflow on main with "publish" ticked).
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/release.yml', 'scripts/**', 'docs/releases/**', 'apps/**', 'pkg/**', 'build.ps1']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the release (main only). Off: build and check, publish nothing."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BLOOD_VERSION: '0.0.23'
+  BLOOD_SHA256: 5db3eb5c56217271f373b0000e5e6f8943a2eb22bf043af9d9da8aa95a2869dc
+
+jobs:
+  verify:
+    uses: ./.github/workflows/netflow.yml
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - id: plan
+        name: Plan the version
+        run: |
+          $found = Select-String -Path apps/taskmgr/c/tm_win.c -Pattern '#define TM_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"'
+          if (-not $found) { throw 'TM_VERSION not found' }
+          $version = $found.Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "tag $env:GITHUB_REF_NAME does not match TM_VERSION $version"
+          }
+          if (-not (Test-Path "docs/releases/v$version.md")) { throw "docs/releases/v$version.md is missing" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install Blood
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "blood-$env:BLOOD_VERSION-windows-x86_64.zip"
+          gh release download "v$env:BLOOD_VERSION" -R anomalyco/blood -p $zip -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Blood download failed' }
+          $got = (Get-FileHash "$env:RUNNER_TEMP/$zip" -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $env:BLOOD_SHA256) { throw "Blood checksum mismatch: $got" }
+          Expand-Archive "$env:RUNNER_TEMP/$zip" "$env:RUNNER_TEMP/blood"
+          "$env:RUNNER_TEMP/blood/bin" >> $env:GITHUB_PATH
+          "BLOOD_STD_STORE=$env:RUNNER_TEMP\blood\share\blood\std-store" >> $env:GITHUB_ENV
+
+      - name: Build
+        run: |
+          blood --version
+          clang --version
+          ./build.ps1
+
+      - name: Check the exe
+        run: ./scripts/check-release.ps1 -Exe taskmgr-blood.exe -Version ${{ steps.plan.outputs.version }} -Window
+
+      - name: Package
+        run: ./scripts/package-release.ps1 -Exe taskmgr-blood.exe
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [verify, build]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          sparse-checkout: docs/releases
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-files
+          path: dist
+
+      - name: Verify checksums
+        run: cd dist && sha256sum --strict -c SHA256SUMS
+
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Publish
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "::error::$TAG is already published; bump TM_VERSION instead of replacing it"
+            exit 1
+          fi
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "taskmgr-blood $TAG" --notes-file "docs/releases/$TAG.md"
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --draft=false --latest --notes-file "docs/releases/$TAG.md"
