@@ -11,7 +11,6 @@ A software rasterizer presented through GDI, text from DirectWrite, no Direct3D.
 
 ![Performance: CPU](docs/performance-cpu.png)
 
-![Performance: GPU](docs/performance-gpu.png)
 
 ## Install
 
