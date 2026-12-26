@@ -50,7 +50,7 @@ priv fn graph_clamp_frac(v: f32) -> f32 {
 // or stroke (matching real Windows 11 Task Manager).
 // Stroke budget (main graph): 9 horizontal + <=20 vertical grid + 59 curve
 // + 59 dashed curve = 147 strokes (<= 256). Triangles: <= 59 * 2 = 118 (<= 128).
-fn graph_paint(g: GraphState, mut c: ui.canvas.Ctx) -> ui.canvas.Ctx {
+fn graph_paint(g: GraphState, mut c: ui.canvas.Ctx) {
     let w: f32 = if g.w < 8.0 { 8.0 } else { g.w }
     let h: f32 = if g.h < 8.0 { 8.0 } else { g.h }
     // Multi-DPI: 1 physical pixel = 1/scale pt, snapped to physical pixel centers.
@@ -134,7 +134,6 @@ fn graph_paint(g: GraphState, mut c: ui.canvas.Ctx) -> ui.canvas.Ctx {
             }
         }
     }
-    c
 }
 
 // Full Task Manager graph: #191919 bg, 1px #757575 border, 10x20 grid,
@@ -153,7 +152,7 @@ pub fn draw_graph_col<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, hist: 
         w: .Fixed { pt: gw }, h: .Fixed { pt: gh }, gap: 0.0,
         bg: c_graph_bg(), border_w: px1, border_color: c_graph_border(), clip: true,
     }, |mut v| {
-        v.canvas("cv", ui.Size { w: gw, h: gh }, gs, graph_paint)
+        v.canvas("cv", ui.Size { w: gw, h: gh }, |mut c, t| { graph_paint(gs, mut c) })
     })
 }
 
@@ -174,7 +173,7 @@ pub fn draw_mini_graph_col<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, h
         w: .Fixed { pt: gw }, h: .Fixed { pt: gh }, gap: 0.0,
         bg: rgb(0x292929u32), border_w: px1, border_color: c_graph_border(), clip: true,
     }, |mut v| {
-        v.canvas("cv", ui.Size { w: gw, h: gh }, gs, graph_paint)
+        v.canvas("cv", ui.Size { w: gw, h: gh }, |mut c, t| { graph_paint(gs, mut c) })
     })
 }
 
@@ -250,7 +249,7 @@ pub fn draw_mem_comp_bar<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, com
             }
         })
         let gb = v.open_row("bdr", ui.Box { w: .Fill, h: .Fill })
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: bpt, border_color: .Some(col_b) })
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: bpt, border_color: .Some(col_b) })
         v.end(move gb)
     })
 }
@@ -310,7 +309,7 @@ pub fn draw_cpu_core_grid<Msg>(mut v: ui.View<Msg>, key: str, w: f32, h: f32, co
                             w: .Fixed { pt: cw }, h: .Fixed { pt: ch }, gap: 0.0,
                             bg: rgb(0x292929u32), border_w: px1, border_color: c_graph_border(), clip: true,
                         }, |mut v| {
-                            v.canvas("cv", ui.Size { w: cw, h: ch }, gs, graph_paint)
+                            v.canvas("cv", ui.Size { w: cw, h: ch }, |mut c, t| { graph_paint(gs, mut c) })
                         })
                     } else {
                         v.spacer("sp_${ci}", .Fixed { pt: cw }, .Fixed { pt: ch })

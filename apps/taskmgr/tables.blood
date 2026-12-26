@@ -265,8 +265,8 @@ priv fn tbl_hdr_cell<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: f32, wfi
                 v.row("bd", ui.Box { w: .Fill, h: .Fill, border_w: TBL_VL_1PX, border_color: tbl_focus_bdr() }, |mut v| {})
             })
         }
-        v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+        v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     })
 }
 
@@ -314,8 +314,8 @@ priv fn tbl_users_hdr_cell<Msg>(mut v: ui.View<Msg>, key: str, label: str, total
                 v.row("bd", ui.Box { w: .Fill, h: .Fill, border_w: TBL_VL_1PX, border_color: tbl_focus_bdr() }, |mut v| {})
             })
         }
-        v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+        v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     })
 }
 
@@ -478,8 +478,8 @@ pub fn draw_app_history(s: App, mut v: ui.View<Msg>) {
                 v.row("lr", ui.Box { w: .Fill, h: .Fill, align: .Center }, |mut v| {
                     draw_txt(mut v, "lt", "Delete usage history", f_cell(), c_link())
                 })
-                v.button_box("hit", "", .Fixed { pt: 130.0 }, .Fill, f_cell(), Msg.DeleteHistory)
-                v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+                v.button_font("hit", "", .Fixed { pt: 130.0 }, .Fill, f_cell(), Msg.DeleteHistory)
+                v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
             })
         })
         v.col("ah_hdr", ui.Box { w: .Fill, h: .Fixed { pt: hdr_total }, bg: c_card_bg(), clip: true }, |mut v| {
@@ -767,8 +767,8 @@ priv fn tbl_user_row(s: App, mut v: ui.View<Msg>, i: u64, abs_u32: u32, row: Use
         if is_user {
             v.row("ov", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 10.0, top: 0.0, right: 0.0, bottom: 0.0 } }, |mut v| {
                 v.stack("cs", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fill }, |mut v| {
-                    v.button_box("chit", "", .Fill, .Fill, f_small(), Msg.UserToggle { session_id: id })
-                    v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+                    v.button_font("chit", "", .Fill, .Fill, f_small(), Msg.UserToggle { session_id: id })
+                    v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
                 })
             })
         }
