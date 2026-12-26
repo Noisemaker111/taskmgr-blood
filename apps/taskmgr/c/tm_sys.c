@@ -786,6 +786,9 @@ static void opt_defaults(TmOpt *o) {
     o->startup_sort_col = 0; o->startup_sort_asc = 1;
     o->user_sort_col = 0; o->user_sort_asc = 1;
     o->hist_sort_col = 1; o->hist_sort_asc = 0;
+    // The signed-in user's row on Users starts open.
+    DWORD session = 0;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &session)) o->expanded_users[0] = session;
 }
 
 static bool expanded_group_has(const TmOpt *o, uint64_t gid) {
@@ -6774,8 +6777,9 @@ static void sample_tick_ex(bool fast_start, bool force) {
     ReleaseSRWLockShared(&g_lock);
     bool perf_tab = (active_tab == 1);
 
-    // GPU engine counters feed Processes, Performance and Users.
-    bool gpu_tab = perf_tab || active_tab == 0 || active_tab == 4;
+    // GPU engine counters feed Processes, Performance and Users. The fast sample runs on the UI thread before the
+    // first frame, and opening those counters takes a few hundred milliseconds, so it leaves them to the sampler.
+    bool gpu_tab = !fast_start && (perf_tab || active_tab == 0 || active_tab == 4);
     if (gpu_tab) {
         pdh_init();
         pdh_collect();
@@ -6801,7 +6805,7 @@ static void sample_tick_ex(bool fast_start, bool force) {
     bool need_refresh = atomic_exchange(&g_refresh_secondary, false) || force;
     uint64_t now_ms = GetTickCount64();
     // Secondary tables are loaded lazily the first time their tab becomes visible.
-    if ((!fast_start && !g_s.svc_loaded) || (active_tab == 6 && (need_refresh || now_ms - g_s.svc_last_ms >= 3000))) {
+    if (active_tab == 6 && (!g_s.svc_loaded || need_refresh || now_ms - g_s.svc_last_ms >= 3000)) {
         refresh_services();
         g_s.svc_loaded = true;
         tm_meta_uwp_enum_bg();
@@ -6978,6 +6982,25 @@ static void sample_tick(void) {
     sample_tick_ex(false, false);
 }
 
+// Lists only their own tabs show, read once the first readings are on screen so those tabs open filled.
+static void preload_secondary(void) {
+    // Paused publishes no further readings; each tab then loads its own list when opened.
+    AcquireSRWLockShared(&g_lock);
+    bool paused = g_opt.update_speed_ms <= 0;
+    ReleaseSRWLockShared(&g_lock);
+    if (paused) return;
+    if (!g_s.svc_loaded) {
+        refresh_services();
+        g_s.svc_loaded = true;
+        tm_meta_uwp_enum_bg();
+    }
+    if (!g_s.users_loaded) {
+        refresh_users();
+        g_s.users_loaded = true;
+        g_s.users_last_ms = GetTickCount64();
+    }
+}
+
 // ============================================================================
 // Sampler thread + lifecycle API
 // ============================================================================
@@ -6992,6 +7015,7 @@ static DWORD WINAPI sampler_thread_proc(LPVOID arg) {
     (void)tm_netflow_start();
     if (!atomic_load(&g_freeze_flag)) sample_tick();
     ULONGLONG last_sample = GetTickCount64();
+    preload_secondary();
     bool first = true;
     for (;;) {
         if (atomic_load(&g_stop_flag)) break;
@@ -7046,7 +7070,8 @@ static DWORD WINAPI sampler_thread_proc(LPVOID arg) {
         ULONGLONG now = GetTickCount64();
         if (now >= due) {
             sample_tick();
-            last_sample = GetTickCount64();
+            // Keep a steady beat: count from when this reading was due, not from when it finished.
+            last_sample = now - due < (ULONGLONG)interval ? due : now;
             first = false;
             continue;
         }
