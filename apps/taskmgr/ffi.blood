@@ -4,6 +4,8 @@ pub extern service TmHost {
     fn init(host: u64, w_pt: u32, h_pt: u32) -> u64 = "tm_init"
     fn shutdown() = "tm_shutdown"
     fn cli() -> u64 = "tm_cli"
+    fn replaces_windows() -> u64 = "tm_replaces_windows"
+    fn set_replaces_windows(on: u64) = "tm_set_replaces_windows"
     fn shot_path(mut out: [u8]) -> u64 = "tm_shot_path"
     fn shot_due() -> u64 = "tm_shot_due"
     fn shot_done(ok: u64) = "tm_shot_done"

@@ -23,7 +23,15 @@ From v0.1.1, releases carry `taskmgr-blood-windows-x64.exe`, the same app zipped
 Get-FileHash taskmgr-blood-windows-x64.exe -Algorithm SHA256
 ```
 
-It sits beside the built-in Task Manager and does not replace it: Ctrl+Shift+Esc still opens the Windows one.
+## Use it instead of Windows Task Manager
+
+Open **Settings** in the app and tick **Open instead of Windows Task Manager**, then allow the administrator prompt. Ctrl+Shift+Esc, Ctrl+Alt+Del and the taskbar menu then open this app. Untick it to go back.
+
+The app is copied to `C:\Program Files\taskmgr-blood` and Windows is pointed at that copy, so only an administrator can change what runs. Tick the box again after downloading a newer version. If it ever fails to open, this puts Windows' own back (in an administrator terminal):
+
+```powershell
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe" /v Debugger /f
+```
 
 ## Command line
 
@@ -34,6 +42,8 @@ It sits beside the built-in Task Manager and does not replace it: Ctrl+Shift+Esc
 | `--screenshot <file>` | Save a PNG of the chosen view without showing a window, then exit |
 | `--delay <samples>` | One-second readings to collect before `--screenshot` (default 4) |
 | `--admin` | Restart as administrator |
+| `--replace-task-manager` | Open this instead of Windows Task Manager |
+| `--restore-task-manager` | Go back to Windows Task Manager |
 | `--version` | Print the version |
 | `--help` | Print the options |
 

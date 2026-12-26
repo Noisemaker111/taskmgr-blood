@@ -2124,7 +2124,7 @@ static bool parse_two_ints_w(const wchar_t *s, const wchar_t *seps, int *a, int 
 // ---------------------------------------------------------------------------
 // Command line
 // ---------------------------------------------------------------------------
-#define TM_VERSION "0.1.2"
+#define TM_VERSION "0.1.3"
 
 static char g_shot_path[1024];  // --screenshot destination (UTF-8); empty = normal run
 static int g_shot_samples = 4;  // one-second readings to collect before capturing
@@ -2152,6 +2152,8 @@ static const char k_help[] =
     "  --screenshot <file>   save a PNG of the chosen view without showing a window, then exit\n"
     "  --delay <samples>     readings to collect before --screenshot (default 4, one per second)\n"
     "  --admin               restart as administrator (adds per-process network)\n"
+    "  --replace-task-manager  open this instead of Windows Task Manager (asks for administrator)\n"
+    "  --restore-task-manager  go back to Windows Task Manager\n"
     "  --version             print the version\n"
     "  --help                print this help\n";
 
@@ -2173,6 +2175,90 @@ static void cli_print(const char *text) {
     }
 }
 
+// ---- Opening instead of Windows Task Manager ----
+// Windows runs the "Debugger" set for taskmgr.exe in its place; that covers Ctrl+Shift+Esc, Ctrl+Alt+Del and the
+// taskbar menu. It may start elevated, so it points at a copy in Program Files that only administrators can change.
+
+#define TM_IFEO L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\taskmgr.exe"
+
+static bool installed_paths(wchar_t *dir, wchar_t *exe) {
+    wchar_t root[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"ProgramW6432", root, MAX_PATH);
+    if (!n || n >= MAX_PATH) return false;
+    swprintf(dir, MAX_PATH, L"%ls\\taskmgr-blood", root);
+    swprintf(exe, MAX_PATH, L"%ls\\taskmgr-blood.exe", dir);
+    return true;
+}
+
+// The registry value is exactly our installed copy, quoted.
+uint64_t tm_replaces_windows(void) {
+    wchar_t dir[MAX_PATH], exe[MAX_PATH], want[MAX_PATH + 2], have[MAX_PATH + 2];
+    DWORD size = sizeof(have);
+    if (!installed_paths(dir, exe)) return 0;
+    swprintf(want, MAX_PATH + 2, L"\"%ls\"", exe);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, TM_IFEO, L"Debugger", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, NULL, have, &size) != ERROR_SUCCESS)
+        return 0;
+    return _wcsicmp(want, have) == 0;
+}
+
+static bool replace_windows_taskmgr(void) {
+    wchar_t dir[MAX_PATH], exe[MAX_PATH], old[MAX_PATH + 8], self[1024], value[MAX_PATH + 2];
+    if (!installed_paths(dir, exe) || !GetModuleFileNameW(NULL, self, 1024)) return false;
+    if (_wcsicmp(self, exe) != 0) {
+        CreateDirectoryW(dir, NULL);
+        // A running copy cannot be overwritten, but it can be moved out of the way.
+        swprintf(old, MAX_PATH + 8, L"%ls.old", exe);
+        DeleteFileW(old);
+        MoveFileW(exe, old);
+        if (!CopyFileW(self, exe, FALSE)) return false;
+        DeleteFileW(old);
+    }
+    swprintf(value, MAX_PATH + 2, L"\"%ls\"", exe);
+    HKEY key;
+    if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, TM_IFEO, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &key, NULL) != ERROR_SUCCESS)
+        return false;
+    LSTATUS s = RegSetValueExW(key, L"Debugger", 0, REG_SZ, (const BYTE *)value, (DWORD)((wcslen(value) + 1) * sizeof(wchar_t)));
+    RegCloseKey(key);
+    return s == ERROR_SUCCESS;
+}
+
+// Removes the redirect only when it is ours, so another replacement is left alone.
+static bool restore_windows_taskmgr(void) {
+    wchar_t dir[MAX_PATH], exe[MAX_PATH];
+    if (!installed_paths(dir, exe)) return false;
+    if (tm_replaces_windows()) {
+        HKEY key;
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, TM_IFEO, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS) return false;
+        LSTATUS s = RegDeleteValueW(key, L"Debugger");
+        RegCloseKey(key);
+        if (s != ERROR_SUCCESS) return false;
+    }
+    if (!DeleteFileW(exe)) MoveFileExW(exe, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+    RemoveDirectoryW(dir);
+    return true;
+}
+
+static bool is_elevated(void) {
+    HANDLE token;
+    TOKEN_ELEVATION e = { 0 };
+    DWORD n = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    GetTokenInformation(token, TokenElevation, &e, sizeof(e), &n);
+    CloseHandle(token);
+    return e.TokenIsElevated != 0;
+}
+
+static bool run_self_as_admin(const wchar_t *args) {
+    wchar_t self[1024];
+    return GetModuleFileNameW(NULL, self, 1024) &&
+           (INT_PTR)ShellExecuteW(NULL, L"runas", self, args, NULL, SW_SHOWNORMAL) > 32;
+}
+
+// The Settings checkbox. The elevated copy does the change; the checkbox follows the registry.
+void tm_set_replaces_windows(uint64_t on) {
+    (void)run_self_as_admin(on ? L"--replace-task-manager" : L"--restore-task-manager");
+}
+
 // Before any window exists: 0 = run the app, 1 = handled, 2 = bad usage.
 uint64_t tm_cli(void) {
     const wchar_t *p = GetCommandLineW();
@@ -2184,6 +2270,15 @@ uint64_t tm_cli(void) {
         if (!wcscmp(arg, L"--help") || !wcscmp(arg, L"-?") || !wcscmp(arg, L"/?")) { cli_print(k_help); return 1; }
         if (!wcscmp(arg, L"--version")) { cli_print("taskmgr-blood " TM_VERSION "\n"); return 1; }
         if (!wcscmp(arg, L"--admin")) { admin = true; continue; }
+        bool replace = !wcscmp(arg, L"--replace-task-manager");
+        if (replace || !wcscmp(arg, L"--restore-task-manager")) {
+            if (!is_elevated()) return run_self_as_admin(arg) ? 1 : 2;
+            bool ok = replace ? replace_windows_taskmgr() : restore_windows_taskmgr();
+            cli_print(!ok ? "taskmgr-blood: could not change what opens as Task Manager\n"
+                      : replace ? "taskmgr-blood now opens instead of Windows Task Manager\n"
+                                : "Windows Task Manager is back\n");
+            return ok ? 1 : 2;
+        }
         if (wcslen(rest) + wcslen(arg) + 4 < 2048) { wcscat(rest, L"\""); wcscat(rest, arg); wcscat(rest, L"\" "); }
         bool is_tab = !wcscmp(arg, L"--tab"), is_shot = !wcscmp(arg, L"--screenshot"), is_delay = !wcscmp(arg, L"--delay");
         if (!is_tab && !is_shot && !is_delay) continue;
