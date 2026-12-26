@@ -1,0 +1,51 @@
+# Fails unless the built exe reports the expected version, renders a screenshot, and uses no GPU library:
+# neither in its import table nor loaded into the running process (-Window opens the real window to check).
+param(
+    [Parameter(Mandatory)][string]$Exe,
+    [Parameter(Mandatory)][string]$Version,
+    [switch]$Window
+)
+$ErrorActionPreference = 'Stop'
+$Exe = (Resolve-Path $Exe).Path
+$banned = '^(d3d\d.*|dxgi|dcomp|wgpu.*|opengl32|vulkan-1|nvml)\.dll$'
+$env:TASKMGR_NO_PERSIST = '1'
+$work = Join-Path ([IO.Path]::GetTempPath()) "tm-check-$PID"
+New-Item -ItemType Directory -Force $work | Out-Null
+
+$out = Join-Path $work 'version.txt'
+$p = Start-Process $Exe -ArgumentList '--version' -RedirectStandardOutput $out -Wait -PassThru
+$said = (Get-Content $out -Raw).Trim()
+if ($p.ExitCode -ne 0 -or $said -ne "taskmgr-blood $Version") { throw "--version said '$said' (exit $($p.ExitCode))" }
+
+$imports = & llvm-readobj --coff-imports $Exe
+if ($LASTEXITCODE -ne 0) { throw 'llvm-readobj failed' }
+$names = $imports | ForEach-Object { if ($_ -match '^\s*Name: (\S+\.dll)\s*$') { $Matches[1] } }
+if (-not $names) { throw 'no imports read from the exe' }
+$bad = $names | Where-Object { $_ -match $banned }
+if ($bad) { throw "exe imports GPU libraries: $($bad -join ', ')" }
+
+$shot = Join-Path $work 'shot.png'
+$p = Start-Process $Exe -ArgumentList '--tab', 'performance', '--screenshot', "`"$shot`"" -PassThru
+if (-not $p.WaitForExit(60000)) { $p.Kill(); throw '--screenshot did not finish' }
+if ($p.ExitCode -ne 0 -or (Get-Item $shot).Length -lt 10KB) { throw "--screenshot failed (exit $($p.ExitCode))" }
+
+if ($Window) {
+    # Processes, Performance and Users are the tabs that read the graphics cards.
+    foreach ($tab in 'processes', 'performance', 'users') {
+        $p = Start-Process $Exe -ArgumentList '--tab', $tab -PassThru
+        try {
+            Start-Sleep 8
+            $p.Refresh()
+            if ($p.HasExited) { throw "the app exited on the $tab tab (exit $($p.ExitCode))" }
+            if ($p.MainWindowHandle -eq 0) { throw "no window on the $tab tab" }
+            $loaded = $p.Modules.ModuleName
+            $bad = $loaded | Where-Object { $_ -match $banned }
+            if ($bad) { throw "running app loaded GPU libraries on ${tab}: $($bad -join ', ')" }
+            Write-Output "$tab tab: window up, $($loaded.Count) libraries loaded, none for the GPU"
+        } finally {
+            if (-not $p.HasExited) { $p.Kill() }
+        }
+    }
+}
+Remove-Item -Recurse -Force $work
+Write-Output "ok: $Version, screenshot renders, no GPU libraries"

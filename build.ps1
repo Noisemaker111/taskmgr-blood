@@ -1,4 +1,4 @@
-# Builds taskmgr-blood.exe (CPU-only renderer) with Blood 0.0.19 and marks it a GUI program.
+# Builds taskmgr-blood.exe (CPU-only renderer) with Blood 0.0.23 and marks it a GUI program.
 param([string]$Out = (Join-Path $PSScriptRoot 'taskmgr-blood.exe'))
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
