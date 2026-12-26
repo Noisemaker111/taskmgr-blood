@@ -1,0 +1,74 @@
+/// Blood 0.0.12 styling calls, expressed with 0.0.19 styles, for taskmgr-blood.
+namespace ui
+
+/// Edits to the node declared last.
+pub struct Patch {
+    pad: ui.Insets = ui.Insets.unset()
+    radius: f32 = 0.0
+    radii: Option<ui.CornerRadii> = Option.None
+    border_w: f32 = 0.0
+    fill_color: Option<ui.Color> = Option.None
+    border_color: Option<ui.Color> = Option.None
+    ink_color: Option<ui.Color> = Option.None
+    caret_ink: Option<ui.Color> = Option.None
+    text_align: Option<ui.TextAlign> = Option.None
+    text_trim: ui.TextTrim = ui.TextTrim.None
+    shadow_blur: f32 = 0.0
+    shadow_dy: f32 = 0.0
+    shadow_alpha: f32 = 0.0
+    opacity: f32 = 1.0
+    clip_children: bool = false
+    overlay: bool = false
+    blocks_input: bool = true
+}
+
+pub fn View.patch<Msg>(mut v: ui.View<Msg>, p: ui.Patch) {
+    if v.decl.id.len() == 0u64 { return }
+    let ix = v.decl.id.len() - 1u64
+    let base = v.decl.styles[v.decl.style[ix].to_u64()]
+    let next = ui.Style {
+        pad: if p.pad.specified { p.pad } else { base.pad }
+        radius: if p.radius > 0.0 { p.radius } else { base.radius }
+        radii: match p.radii { .Some(r) => .Some(r), .None => base.radii }
+        border_w: if p.border_w > 0.0 { p.border_w } else { base.border_w }
+        bg: match p.fill_color { .Some(c) => .Some(c), .None => base.bg }
+        border: match p.border_color { .Some(c) => .Some(c), .None => base.border }
+        color: match p.ink_color { .Some(c) => .Some(c), .None => base.color }
+        caret_ink: match p.caret_ink { .Some(c) => .Some(c), .None => base.caret_ink }
+        text_align: match p.text_align { .Some(a) => .Some(a), .None => base.text_align }
+        text_trim: p.text_trim
+        shadow_blur: p.shadow_blur
+        shadow_dy: p.shadow_dy
+        shadow_alpha: p.shadow_alpha
+        opacity: p.opacity
+        clip_children: p.clip_children || base.clip_children
+        overlay: p.overlay || base.overlay
+        blocks_input: p.blocks_input
+        ..base
+    }
+    let id = v.style(next)
+    v.decl.style[ix] = resolve_style_slot(v.decl, id)
+}
+
+fn View.font_style<Msg>(mut v: ui.View<Msg>, font: ui.Font) -> ui.StyleId {
+    v.style(ui.Style { font })
+}
+
+pub fn View.text_box_font<Msg>(mut v: ui.View<Msg>, key: str, text: str, w: ui.Sizing, h: ui.Sizing, font: ui.Font) {
+    let s = v.font_style(font)
+    v.text_box(key, text, w, h, s)
+}
+
+pub fn View.text_font<Msg>(mut v: ui.View<Msg>, key: str, text: str, font: ui.Font) {
+    let s = v.font_style(font)
+    v.text(key, text, s)
+}
+
+pub fn View.button_font<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: ui.Sizing, font: ui.Font, move msg: Msg) {
+    let s = v.font_style(font)
+    v.button_box(key, label, w, h, s, move msg)
+}
+
+pub fn View.field_in<Msg>(mut v: ui.View<Msg>, key: str, hint: str, w: ui.Sizing, h: ui.Sizing, font: ui.Font, f: ui.TextField, send: |move ui.FieldChange| -> Msg) {
+    v.text_field(key, hint, f, ui.FieldSpec { w, h, font: .Some(font) }, send)
+}

@@ -88,7 +88,7 @@ priv fn ov_draw_toast(s: App, mut v: ui.View<Msg>) {
     let need_w: f32 = 86.0 + s.toast_msg.len.to_f32() * 6.6
     let wpt: f32 = ov_clamp_f32(need_w, 160.0, 520.0)
     let g = v.open_stack("ov_toast", ui.Box { w: .Fill, h: .Fill })
-    v.style(ui.Style { overlay: true })
+    v.patch(ui.Patch { overlay: true })
     v.col("tpos", ui.Box { w: .Fill, h: .Fill }, |mut v| {
         v.spacer("ttop", .Fixed { pt: 1.0 }, .Fill)
         v.row("trow", ui.Box { w: .Fill, h: .Hug, align: .Center }, |mut v| {
@@ -105,8 +105,8 @@ priv fn ov_draw_toast(s: App, mut v: ui.View<Msg>) {
             }, |mut v| {
                 v.row("tin", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }, |mut v| {
                     draw_glyph(mut v, "tic", IC_INFO, 18.0, 16.0, ic_col)
-                    v.text_box("tmsg", s.toast_msg, .Fill, .Hug, ov_f_item())
-                    v.style(ui.Style { ink_color: .Some(c_text()), clip_children: true, text_trim: ui.TextTrim.Cap })
+                    v.text_box_font("tmsg", s.toast_msg, .Fill, .Hug, ov_f_item())
+                    v.patch(ui.Patch { ink_color: .Some(c_text()), clip_children: true, text_trim: ui.TextTrim.Cap })
                     v.stack("tx", ui.Box {
                         w: .Fixed { pt: 24.0 },
                         h: .Fixed { pt: 24.0 },
@@ -114,8 +114,8 @@ priv fn ov_draw_toast(s: App, mut v: ui.View<Msg>) {
                         align: .Center,
                     }, |mut v| {
                         draw_txt(mut v, "txg", "\u{00D7}", ui.Font.sized(14.0, ui.FACE_REGULAR), c_text_soft())
-                        v.button_box("txhit", "", .Fill, .Fill, f_small(), Msg.DismissToast)
-                        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+                        v.button_font("txhit", "", .Fill, .Fill, f_small(), Msg.DismissToast)
+                        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
                     })
                 })
             })
@@ -300,11 +300,11 @@ priv fn ov_mitem(mut v: ui.View<Msg>, key: str, ix: i64, glyph: str, label: str,
             }
         })
         if enabled {
-            v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         } else {
-            v.button_box("hit", "", .Fill, .Fill, f_small(), Msg.Noop)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_small(), Msg.Noop)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         }
     })
     OV_ITEM_H
@@ -323,15 +323,15 @@ priv fn ov_draw_menu(s: App, mut v: ui.View<Msg>) {
         sel: s.menu_sel_idx,
     }
     let g0 = v.open_stack("ov_menu", ui.Box { w: .Fill, h: .Fill })
-    v.style(ui.Style { overlay: true, blocks_input: true })
-    v.button_box("dismiss", "", .Fill, .Fill, f_small(), Msg.CloseMenu)
-    v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+    v.patch(ui.Patch { overlay: true, blocks_input: true })
+    v.button_font("dismiss", "", .Fill, .Fill, f_small(), Msg.CloseMenu)
+    v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     v.col("pos", ui.Box { w: .Fill, h: .Fill }, |mut v| {
         v.spacer("top", .Fixed { pt: 1.0 }, .Fixed { pt: my })
         v.row("posr", ui.Box { w: .Fill, h: .Hug }, |mut v| {
             v.spacer("left", .Fixed { pt: mx }, .Fixed { pt: 1.0 })
             let pg = v.open_col("panel", ui.Box { w: .Fixed { pt: mb.w }, h: .Hug, gap: 0.0 })
-            v.style(ui.Style {
+            v.patch(ui.Patch {
                 fill_color: .Some(c_menu_bg()),
                 border_w: 1.0,
                 border_color: .Some(c_menu_border()),
@@ -851,8 +851,8 @@ priv fn ov_check(mut v: ui.View<Msg>, key: str, label: str, checked: bool, move 
             ov_check_visual(mut v, "cb", checked)
             draw_txt(mut v, "lb", label, ov_f_check(), c_text())
         })
-        v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+        v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     })
 }
 
@@ -862,8 +862,8 @@ priv fn ov_check_cell(mut v: ui.View<Msg>, key: str, label: str, checked: bool, 
             ov_check_visual(mut v, "cb", checked)
             draw_txt(mut v, "lb", label, ov_f_item(), c_text())
         })
-        v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+        v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     })
 }
 
@@ -883,15 +883,15 @@ priv fn ov_btn(mut v: ui.View<Msg>, key: str, label: str, primary: bool, enabled
         border_color: bdc,
     }, |mut v| {
         v.row("in", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.xy(8.0, 0.0), align: .Center }, |mut v| {
-            v.text_box("lb", label, .Fill, .Hug, ov_f_btn())
-            v.style(ui.Style { ink_color: .Some(ink), text_align: .Some(ui.TextAlign.Center), text_trim: ui.TextTrim.Cap, clip_children: true })
+            v.text_box_font("lb", label, .Fill, .Hug, ov_f_btn())
+            v.patch(ui.Patch { ink_color: .Some(ink), text_align: .Some(ui.TextAlign.Center), text_trim: ui.TextTrim.Cap, clip_children: true })
         })
         if enabled {
-            v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         } else {
-            v.button_box("hit", "", .Fill, .Fill, f_small(), Msg.Noop)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_small(), Msg.Noop)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         }
     })
 }
@@ -903,7 +903,7 @@ priv fn ov_footer(mut v: ui.View<Msg>, key: str, left: |mut ui.View<Msg>| -> (),
         bg: c_modal_footer(),
         gap: 0.0,
     })
-    v.style(ui.Style { radii: .Some(ui.CornerRadii.new(0.0, 0.0, 8.0, 8.0)) })
+    v.patch(ui.Patch { radii: .Some(ui.CornerRadii.new(0.0, 0.0, 8.0, 8.0)) })
     draw_hline(mut v, "fsep", ov_foot_sep())
     let fr = v.open_row("frow", ui.Box {
         w: .Fill,
@@ -919,8 +919,8 @@ priv fn ov_footer(mut v: ui.View<Msg>, key: str, left: |mut ui.View<Msg>| -> (),
     v.end(move fg)
 }
 
-priv fn ov_dialog_style() -> ui.Style {
-    ui.Style {
+priv fn ov_dialog_style() -> ui.Patch {
+    ui.Patch {
         fill_color: .Some(c_modal_bg()),
         border_w: 1.0,
         border_color: .Some(ov_modal_border()),
@@ -960,12 +960,12 @@ priv fn ov_draw_modal(s: App, mut v: ui.View<Msg>) {
     let scrim_msg: Msg = ov_scrim_msg(s)
     let is_run: bool = s.modal is ModalKind.RunNewTask
     let g0 = v.open_stack("ov_modal", ui.Box { w: .Fill, h: .Fill })
-    v.style(ui.Style { overlay: true, blocks_input: true })
+    v.patch(ui.Patch { overlay: true, blocks_input: true })
     if !is_run {
         v.col("mv_scrim", ui.Box { w: .Fill, h: .Fill, bg: ov_c_scrim() }, |mut v| {})
     }
-    v.button_box("mv_scrim_hit", "", .Fill, .Fill, f_small(), scrim_msg)
-    v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+    v.button_font("mv_scrim_hit", "", .Fill, .Fill, f_small(), scrim_msg)
+    v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     if is_run {
         v.col("mv_run_pos", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 8.0, top: 2.667, right: 0.0, bottom: 0.0 }, align: .Start }, |mut v| {
             ov_modal_run(s, mut v)
@@ -1008,8 +1008,8 @@ priv fn ov_win32_btn(mut v: ui.View<Msg>, key: str, label: str, primary: bool, m
         v.row("in", ui.Box { w: .Fill, h: .Fill, align: .Center }, |mut v| {
             draw_txt_fill(mut v, "lb", label, ui.Font.aligned(12.0, ui.FACE_REGULAR, ui.TextAlign.Center), rgb(0x000000u32))
         })
-        v.button_box("hit", "", .Fill, .Fill, f_small(), move msg)
-        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+        v.button_font("hit", "", .Fill, .Fill, f_small(), move msg)
+        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
     })
 }
 
@@ -1033,8 +1033,8 @@ priv fn ov_modal_run(s: App, mut v: ui.View<Msg>) {
             v.col("xi", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 }, align: .Center }, |mut v| {
                 draw_glyph(mut v, "xg", IC_CLOSE, 38.0, 10.0, rgb(0x202020u32))
             })
-            v.button_box("xh", "", .Fill, .Fill, f_small(), Msg.CloseModal)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("xh", "", .Fill, .Fill, f_small(), Msg.CloseModal)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         })
     })
     // White body
@@ -1059,7 +1059,7 @@ priv fn ov_modal_run(s: App, mut v: ui.View<Msg>) {
             }, |mut v| {
                 v.row("rin", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 5.0, top: 0.0, right: 4.0, bottom: 0.0 }, align: .Center }, |mut v| {
                     v.field_in("run_in", "", .Fill, .Fixed { pt: 20.0 }, ui.Font.sized(12.0, ui.FACE_REGULAR), s.run_field, on_run_task_change)
-                    v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(rgb(0x000000u32)), caret_ink: .Some(rgb(0x000000u32)) })
+                    v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(rgb(0x000000u32)), caret_ink: .Some(rgb(0x000000u32)) })
                     draw_glyph(mut v, "cv", IC_CHEV_DOWN, 14.0, 9.0, rgb(0x555555u32))
                 })
             })
@@ -1076,8 +1076,8 @@ priv fn ov_modal_run(s: App, mut v: ui.View<Msg>) {
                 })
                 draw_txt(mut v, "alb", "Create this task with administrative privileges.", ui.Font.sized(12.0, ui.FACE_REGULAR), rgb(0x111111u32))
             })
-            v.button_box("ahit", "", .Fill, .Fill, f_small(), Msg.RunTaskToggleAdmin)
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("ahit", "", .Fill, .Fill, f_small(), Msg.RunTaskToggleAdmin)
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         })
     })
     // Classic #F0F0F0 button bar
@@ -1111,7 +1111,7 @@ priv fn ov_modal_end(s: App, mut v: ui.View<Msg>, tree: bool) {
     let hov_end: bool = ov_btn_hov(s, end_x, btn_y)
     let hov_cancel: bool = ov_btn_hov(s, cancel_x, btn_y)
     let pg = v.open_col("dlg_end", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1183,7 +1183,7 @@ priv fn ov_modal_user_confirm(s: App, mut v: ui.View<Msg>) {
     let hov_go: bool = ov_btn_hov(s, go_x, btn_y)
     let hov_cancel: bool = ov_btn_hov(s, cancel_x, btn_y)
     let pg = v.open_col("dlg_uconfirm", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1220,7 +1220,7 @@ priv fn ov_modal_send_user(s: App, mut v: ui.View<Msg>) {
     let hov_cancel: bool = ov_btn_hov(s, cancel_x, btn_y)
     let send_on: bool = s.send_msg_body.value.len > 0u64
     let pg = v.open_col("dlg_send", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1248,7 +1248,7 @@ priv fn ov_modal_send_user(s: App, mut v: ui.View<Msg>) {
             })
             v.row("st_in", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 }, align: .Center }, |mut v| {
                 v.field_in("send_title", "Title", .Fill, .Fixed { pt: 28.0 }, f_cmd(), s.send_msg_title, ov_on_send_title)
-                v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(c_text()), caret_ink: .Some(c_text()) })
+                v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(c_text()), caret_ink: .Some(c_text()) })
             })
         })
         v.row("mlbl_r", ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, align: .Center }, |mut v| {
@@ -1269,7 +1269,7 @@ priv fn ov_modal_send_user(s: App, mut v: ui.View<Msg>) {
             })
             v.row("bd_in", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 }, align: .Center }, |mut v| {
                 v.field_in("send_body", "Message", .Fill, .Fixed { pt: 28.0 }, f_cmd(), s.send_msg_body, ov_on_send_body)
-                v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(c_text()), caret_ink: .Some(c_text()) })
+                v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(c_text()), caret_ink: .Some(c_text()) })
             })
         })
     })
@@ -1312,7 +1312,7 @@ priv fn ov_modal_affinity(s: App, mut v: ui.View<Msg>) {
     let hov_cancel: bool = ov_btn_hov(s, cancel_x, btn_y)
     let ok_on: bool = s.aff_mask != 0u64
     let pg = v.open_col("dlg_aff", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1367,7 +1367,7 @@ priv fn ov_modal_wait(s: App, mut v: ui.View<Msg>) {
     let close_x: f32 = left + w - OV_FOOT_PADX - OV_BTN_W
     let hov_close: bool = ov_btn_hov(s, close_x, btn_y)
     let pg = v.open_col("dlg_wait", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1439,7 +1439,7 @@ priv fn ov_modal_dump(s: App, mut v: ui.View<Msg>) {
     let hov_ok: bool = ov_btn_hov(s, ok_x, btn_y)
     let msg = if s.snap.last_msg.len > 0 { s.snap.last_msg } else { "Memory dump completed." }
     let pg = v.open_col("dlg_dump", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1477,7 +1477,7 @@ priv fn ov_modal_cols(s: App, mut v: ui.View<Msg>) {
     let hov_cancel: bool = ov_btn_hov(s, cancel_x, btn_y)
     let ok_on: bool = s.detail_col_draft != 0u32
     let pg = v.open_col("dlg_cols", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },
@@ -1527,7 +1527,7 @@ priv fn ov_modal_about(s: App, mut v: ui.View<Msg>) {
     let hov_close: bool = ov_btn_hov(s, close_x, btn_y)
     let tt = if s.modal_title.len > 0 { s.modal_title } else { "Task Manager" }
     let pg = v.open_col("dlg_about", ui.Box { w: .Fixed { pt: w }, h: .Hug })
-    v.style(ov_dialog_style())
+    v.patch(ov_dialog_style())
     v.col("body", ui.Box {
         w: .Fill,
         h: .Fixed { pt: body_h },

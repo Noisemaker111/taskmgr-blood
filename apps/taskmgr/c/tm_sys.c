@@ -20,7 +20,7 @@
 #include <netioapi.h>
 #include <wtsapi32.h>
 #include <powerbase.h>
-#include <dxgi1_4.h>
+#include <d3dkmthk.h>
 #include <winioctl.h>
 #include <shlobj.h>
 #include <dwmapi.h>
@@ -3510,18 +3510,12 @@ typedef struct TmGuid {
     uint8_t  data4[8];
 } TmGuid;
 
-typedef struct TdxLuid { uint32_t low; int32_t high; } TdxLuid;
-typedef struct TdxDesc1 {
-    wchar_t Description[128];
-    uint32_t VendorId, DeviceId, SubSysId, Revision;
-    size_t DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
-    TdxLuid AdapterLuid;
-    uint32_t Flags;
-} TdxDesc1;
+static bool kmt_query(D3DKMT_HANDLE adapter, KMTQUERYADAPTERINFOTYPE type, void *data, UINT size) {
+    D3DKMT_QUERYADAPTERINFO q = { .hAdapter = adapter, .Type = type, .pPrivateDriverData = data, .PrivateDriverDataSize = size };
+    return D3DKMTQueryAdapterInfo(&q) >= 0;
+}
 
 typedef struct TmProcGpu { uint32_t pid; double pct; char label[48]; } TmProcGpu;
-typedef struct TmNvmlUtil { uint32_t gpu; uint32_t memory; } TmNvmlUtil;
-typedef struct TmNvmlMem { uint64_t total, free, used; } TmNvmlMem;
 
 // ============================================================================
 // Sampler state (owned by sampler thread after baseline)
@@ -3651,17 +3645,6 @@ static struct {
     TmGpu gpu_defs[TM_MAX_GPUS];
     uint32_t gpu_count;
     bool perf_sampled;
-    bool nvml_tried;
-    bool nvml_ok;
-    HMODULE nvml_mod;
-    void *nvml_shutdown;
-    void *nvml_get_count;
-    void *nvml_get_handle;
-    void *nvml_get_temp;
-    void *nvml_get_util;
-    void *nvml_get_mem;
-    void *nvml_get_name;
-    int nvml_map[TM_MAX_GPUS];
 
     // services
     TmService svc_all[TM_MAX_SVCS];
@@ -4697,7 +4680,7 @@ static void probe_nets(void) {
 }
 
 // ============================================================================
-// GPU (DXGI + registry + optional NVML)
+// GPU (D3DKMT + registry)
 // ============================================================================
 
 static void normalize_driver_date(const char *raw, char *out, size_t cap) {
@@ -4730,35 +4713,33 @@ static void probe_gpus(void) {
     }
     const uint64_t shared_default = total_ram / 2;
 
-    TdxDesc1 dx[8];
+    typedef struct KmtGpu {
+        wchar_t name[260];
+        uint64_t dedicated, shared, luid;
+    } KmtGpu;
+    KmtGpu dx[8];
     int dxn = 0;
-    HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
-    if (!dxgi) dxgi = LoadLibraryW(L"dxgi.dll");
-    if (dxgi) {
-        typedef HRESULT (WINAPI *CreateFactoryFn)(const TmGuid *, void **);
-        typedef ULONG (WINAPI *ReleaseFn)(void *);
-        typedef HRESULT (WINAPI *EnumAdapters1Fn)(void *, UINT, void **);
-        typedef HRESULT (WINAPI *GetDesc1Fn)(void *, TdxDesc1 *);
-        CreateFactoryFn cf = (CreateFactoryFn)(void *)GetProcAddress(dxgi, "CreateDXGIFactory1");
-        TmGuid iid = { 0x770aae78, 0xf26f, 0x4dba, { 0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87 } };
-        void *factory = NULL;
-        if (cf && cf(&iid, &factory) == 0 && factory) {
-            void **vt = *(void ***)factory;
-            ReleaseFn rel = vt ? (ReleaseFn)(void *)vt[2] : NULL;
-            EnumAdapters1Fn en = vt ? (EnumAdapters1Fn)(void *)vt[12] : NULL;
-            for (UINT i = 0; i < 8 && en && dxn < 8; i++) {
-                void *adapter = NULL;
-                if (en(factory, i, &adapter) != 0 || !adapter) break;
-                void **avt = *(void ***)adapter;
-                GetDesc1Fn gd = avt ? (GetDesc1Fn)(void *)avt[10] : NULL;
-                TdxDesc1 desc;
-                memset(&desc, 0, sizeof(desc));
-                if (gd && gd(adapter, &desc) == 0 && (desc.Flags & 2) == 0) {
-                    dx[dxn++] = desc;
+    D3DKMT_ADAPTERINFO found[16];
+    D3DKMT_ENUMADAPTERS2 list = { .NumAdapters = 16, .pAdapters = found };
+    if (D3DKMTEnumAdapters2(&list) >= 0) {
+        for (ULONG i = 0; i < list.NumAdapters; i++) {
+            D3DKMT_ADAPTERTYPE type = { 0 };
+            D3DKMT_ADAPTERREGISTRYINFO info = { 0 };
+            D3DKMT_SEGMENTSIZEINFO seg = { 0 };
+            if (dxn < 8 && kmt_query(found[i].hAdapter, KMTQAITYPE_ADAPTERTYPE, &type, sizeof(type)) &&
+                !type.SoftwareDevice && type.RenderSupported &&
+                kmt_query(found[i].hAdapter, KMTQAITYPE_ADAPTERREGISTRYINFO, &info, sizeof(info))) {
+                KmtGpu *k = &dx[dxn++];
+                memset(k, 0, sizeof(*k));
+                wcsncpy(k->name, info.AdapterString, 259);
+                if (kmt_query(found[i].hAdapter, KMTQAITYPE_GETSEGMENTSIZE, &seg, sizeof(seg))) {
+                    k->dedicated = seg.DedicatedVideoMemorySize;
+                    k->shared = seg.SharedSystemMemorySize;
                 }
-                if (rel) rel(adapter);
+                k->luid = ((uint64_t)(uint32_t)found[i].AdapterLuid.HighPart << 32) | (uint64_t)found[i].AdapterLuid.LowPart;
             }
-            if (rel) rel(factory);
+            D3DKMT_CLOSEADAPTER close = { .hAdapter = found[i].hAdapter };
+            (void)D3DKMTCloseAdapter(&close);
         }
     }
 
@@ -4829,15 +4810,15 @@ static void probe_gpus(void) {
     }
 
     for (int i = 0; i < dxn && g_s.gpu_count < TM_MAX_GPUS; i++) {
-        TdxDesc1 *dd = &dx[i];
+        KmtGpu *dd = &dx[i];
         TmGpu *g = &g_s.gpu_defs[g_s.gpu_count];
         memset(g, 0, sizeof(*g));
         g->index = g_s.gpu_count;
-        utf16_to_utf8(dd->Description, wcslen(dd->Description), g->name, sizeof(g->name));
+        utf16_to_utf8(dd->name, wcslen(dd->name), g->name, sizeof(g->name));
         trim_ws(g->name);
-        g->luid = ((uint64_t)(uint32_t)dd->AdapterLuid.high << 32) | (uint64_t)dd->AdapterLuid.low;
-        g->ded_total = (uint64_t)dd->DedicatedVideoMemory;
-        g->shared_total = (uint64_t)dd->SharedSystemMemory;
+        g->luid = dd->luid;
+        g->ded_total = dd->dedicated;
+        g->shared_total = dd->shared;
         char nname[128];
         normalize_name_lower(g->name, nname, sizeof(nname));
         for (int r = 0; r < regn; r++) {
@@ -4853,7 +4834,6 @@ static void probe_gpus(void) {
                 break;
             }
         }
-        if (g->ded_total == 0) g->ded_total = (uint64_t)dd->DedicatedVideoMemory;
         if (g->shared_total == 0) g->shared_total = shared_default;
         gpu_set_defaults(g);
         if (g->ded_total > 1024ull * 1024ull * 1024ull) {
@@ -4885,101 +4865,20 @@ static void probe_gpus(void) {
         g->index = gi;
         if (!g->shared_total) g->shared_total = shared_default;
     }
-    for (uint32_t i = 0; i < TM_MAX_GPUS; i++) g_s.nvml_map[i] = -1;
 }
 
-static void nvml_init(void) {
-    if (g_s.nvml_tried) return;
-    g_s.nvml_tried = true;
-    HMODULE m = LoadLibraryW(L"nvml.dll");
-    if (!m) m = LoadLibraryW(L"C:\\Program Files\\NVIDIA Corporation\\NVSMI\\nvml.dll");
-    if (!m) return;
-    void *init = (void *)GetProcAddress(m, "nvmlInit_v2");
-    if (!init) init = (void *)GetProcAddress(m, "nvmlInit");
-    g_s.nvml_shutdown = (void *)GetProcAddress(m, "nvmlShutdown");
-    void *get_count = (void *)GetProcAddress(m, "nvmlDeviceGetCount_v2");
-    if (!get_count) get_count = (void *)GetProcAddress(m, "nvmlDeviceGetCount");
-    void *get_handle = (void *)GetProcAddress(m, "nvmlDeviceGetHandleByIndex_v2");
-    if (!get_handle) get_handle = (void *)GetProcAddress(m, "nvmlDeviceGetHandleByIndex");
-    if (!init || !g_s.nvml_shutdown || !get_count || !get_handle) { FreeLibrary(m); return; }
-    typedef uint32_t (*InitFn)(void);
-    if (((InitFn)init)() != 0) { FreeLibrary(m); return; }
-    g_s.nvml_get_count = get_count;
-    g_s.nvml_get_handle = get_handle;
-    g_s.nvml_get_temp = (void *)GetProcAddress(m, "nvmlDeviceGetTemperature");
-    g_s.nvml_get_util = (void *)GetProcAddress(m, "nvmlDeviceGetUtilizationRates");
-    g_s.nvml_get_mem = (void *)GetProcAddress(m, "nvmlDeviceGetMemoryInfo");
-    g_s.nvml_get_name = (void *)GetProcAddress(m, "nvmlDeviceGetName");
-    g_s.nvml_mod = m;
-    g_s.nvml_ok = true;
-
-    typedef uint32_t (*GetCountFn)(uint32_t *);
-    typedef uint32_t (*GetHandleFn)(uint32_t, void **);
-    typedef uint32_t (*GetNameFn)(void *, char *, uint32_t);
-    uint32_t count = 0;
-    if (((GetCountFn)g_s.nvml_get_count)(&count) != 0 || count == 0) return;
-    if (count > TM_MAX_GPUS) count = TM_MAX_GPUS;
-    GetHandleFn gh = (GetHandleFn)g_s.nvml_get_handle;
-    GetNameFn gn = (GetNameFn)(void *)g_s.nvml_get_name;
-    for (uint32_t d = 0; d < count; d++) {
-        void *dev = NULL;
-        if (gh(d, &dev) != 0 || !dev) continue;
-        char nvname[96] = "";
-        if (gn) gn(dev, nvname, sizeof(nvname) - 1);
-        nvname[sizeof(nvname) - 1] = 0;
-        char nn[128];
-        normalize_name_lower(nvname, nn, sizeof(nn));
-        int chosen = -1;
-        for (uint32_t gi = 0; gi < g_s.gpu_count; gi++) {
-            if (g_s.nvml_map[gi] >= 0) continue;
-            char gn2[128];
-            normalize_name_lower(g_s.gpu_defs[gi].name, gn2, sizeof(gn2));
-            bool is_nv = ci_contains(g_s.gpu_defs[gi].name, "NVIDIA") || ci_contains(g_s.gpu_defs[gi].name, "GeForce") ||
-                         ci_contains(g_s.gpu_defs[gi].name, "RTX") || ci_contains(g_s.gpu_defs[gi].name, "Quadro") ||
-                         ci_contains(g_s.gpu_defs[gi].name, "Tesla");
-            if (!is_nv) continue;
-            if (nn[0] && gn2[0] && (strcmp(nn, gn2) == 0 || strstr(nn, gn2) || strstr(gn2, nn))) { chosen = (int)gi; break; }
-            if (chosen < 0) chosen = (int)gi;
-        }
-        if (chosen >= 0) g_s.nvml_map[chosen] = (int)d;
-    }
-}
-
-static void nvml_query(TmGpu *gpus, uint32_t count) {
-    if (!g_s.nvml_ok) return;
-    typedef uint32_t (*GetHandleFn)(uint32_t, void **);
-    typedef uint32_t (*GetTempFn)(void *, uint32_t, uint32_t *);
-    typedef uint32_t (*GetUtilFn)(void *, TmNvmlUtil *);
-    typedef uint32_t (*GetMemFn)(void *, TmNvmlMem *);
-    GetHandleFn gh = (GetHandleFn)g_s.nvml_get_handle;
-    GetTempFn gt = (GetTempFn)g_s.nvml_get_temp;
-    GetUtilFn gu = (GetUtilFn)g_s.nvml_get_util;
-    GetMemFn gm = (GetMemFn)g_s.nvml_get_mem;
-    for (uint32_t gi = 0; gi < count && gi < TM_MAX_GPUS; gi++) {
-        int d = g_s.nvml_map[gi];
-        if (d < 0) continue;
-        void *dev = NULL;
-        if (gh((uint32_t)d, &dev) != 0 || !dev) continue;
-        if (gt) {
-            uint32_t t = 0;
-            if (gt(dev, 0, &t) == 0 && t < 200) gpus[gi].temp_c = (int32_t)t;
-        }
-        if (gu) {
-            TmNvmlUtil u;
-            memset(&u, 0, sizeof(u));
-            if (gu(dev, &u) == 0) {
-                double pct = (double)u.gpu;
-                if (pct > gpus[gi].util_pct) gpus[gi].util_pct = pct;
-            }
-        }
-        if (gm) {
-            TmNvmlMem m;
-            memset(&m, 0, sizeof(m));
-            if (gm(dev, &m) == 0) {
-                if (m.total > 0 && gpus[gi].ded_total == 0) gpus[gi].ded_total = m.total;
-                if (gpus[gi].ded_used == 0 && m.used > 0) gpus[gi].ded_used = m.used;
-            }
-        }
+// GPU temperature as the driver reports it to Windows (deci-degrees C; 0 = not reported).
+static void gpu_temps(TmGpu *gpus, uint32_t count) {
+    for (uint32_t i = 0; i < count; i++) {
+        D3DKMT_OPENADAPTERFROMLUID open = { 0 };
+        open.AdapterLuid.LowPart = (DWORD)gpus[i].luid;
+        open.AdapterLuid.HighPart = (LONG)(gpus[i].luid >> 32);
+        if (!gpus[i].luid || D3DKMTOpenAdapterFromLuid(&open) < 0) continue;
+        D3DKMT_ADAPTER_PERFDATA perf = { 0 };
+        if (kmt_query(open.hAdapter, KMTQAITYPE_ADAPTERPERFDATA, &perf, sizeof(perf)) && perf.Temperature > 0 && perf.Temperature < 2000)
+            gpus[i].temp_c = (int32_t)(perf.Temperature / 10);
+        D3DKMT_CLOSEADAPTER close = { .hAdapter = open.hAdapter };
+        (void)D3DKMTCloseAdapter(&close);
     }
 }
 
@@ -6436,7 +6335,7 @@ static void sample_gpus(TmSnap *b) {
         g->ded_used = ded[gi] > 0.0 ? (uint64_t)ded[gi] : 0;
         g->shared_used = shr[gi] > 0.0 ? (uint64_t)shr[gi] : 0;
     }
-    nvml_query(g_s.gpu_defs, ng);
+    gpu_temps(g_s.gpu_defs, ng);
     double max_gpu = 0.0;
     for (uint32_t gi = 0; gi < ng; gi++) {
         TmGpu *g = &g_s.gpu_defs[gi];
@@ -6863,11 +6762,10 @@ static void sample_tick_ex(bool fast_start, bool force) {
     ReleaseSRWLockShared(&g_lock);
     bool perf_tab = (active_tab == 1);
 
-    // PDH, GPU engine counters and NVML are only touched while the Performance tab is visible.
+    // PDH, GPU engine counters are only touched while the Performance tab is visible.
     if (perf_tab) {
         pdh_init();
         pdh_collect();
-        if (!g_s.nvml_tried) nvml_init();
     }
 
     sample_cpu(b, perf_tab);
@@ -7170,8 +7068,6 @@ void tm_sys_start(uint64_t host) {
     g_s.proc_buf = (uint8_t *)malloc(g_s.proc_buf_cap);
     QueryPerformanceFrequency(&g_s.qpc_freq);
     g_s.have_qpc = false;
-    g_s.nvml_tried = false;
-    g_s.nvml_ok = false;
     g_s.wlan_tried = false;
     g_s.wlan_mod = NULL;
     g_s.pdh_q = NULL;
@@ -7189,7 +7085,7 @@ void tm_sys_start(uint64_t host) {
     probe_cpu_static();
     probe_hags();
     // probe_smbios / probe_disks / probe_nets / probe_gpus run on the background sampler thread.
-    // PDH, NVML, WLAN, services, startup, users and UWP history load lazily on demand.
+    // PDH, WLAN, services, startup, users and UWP history load lazily on demand.
 
     atomic_store(&g_stop_flag, false);
     atomic_store(&g_force_flag, false);
@@ -7237,12 +7133,6 @@ void tm_sys_stop(void) {
         g_s.disk_tracks[i].h = NULL;
     }
     g_s.disk_track_count = 0;
-    if (g_s.nvml_ok && g_s.nvml_shutdown) {
-        typedef uint32_t (*ShutdownFn)(void);
-        ((ShutdownFn)g_s.nvml_shutdown)();
-    }
-    if (g_s.nvml_mod) { FreeLibrary(g_s.nvml_mod); g_s.nvml_mod = NULL; }
-    g_s.nvml_ok = false;
     if (g_s.wlan_mod) { FreeLibrary(g_s.wlan_mod); g_s.wlan_mod = NULL; }
     free(g_s.proc_buf);
     g_s.proc_buf = NULL;

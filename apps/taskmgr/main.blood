@@ -13,10 +13,10 @@ impl ui.App<Msg> for App {
         })
     }
 
-    fn on(mut s: App, msg: Msg) -> ui.Cmd<Msg> {
+    fn on(mut s: App, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         match msg {
             Msg.Noop => {}
-            Msg.Quit => { return ui.Cmd.One { effect: ui.Effect.Quit } }
+            Msg.Quit => { cmds.quit(); return }
 
             // ---- Window controls ----
             Msg.WinMin => { queue_act(mut s, 1u32, 0u64, 0u64) }
@@ -111,7 +111,7 @@ impl ui.App<Msg> for App {
                 s.want_refresh = true
             }
             Msg.ProcSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.proc_sort_col == col {
                     s.proc_sort_asc = !s.proc_sort_asc
                 } else {
@@ -132,7 +132,7 @@ impl ui.App<Msg> for App {
                 close_menu_state(mut s)
             }
             Msg.DetailSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.detail_sort_col == col {
                     s.detail_sort_asc = !s.detail_sort_asc
                 } else {
@@ -170,7 +170,7 @@ impl ui.App<Msg> for App {
                 close_menu_state(mut s)
             }
             Msg.SvcSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.svc_sort_col == col {
                     s.svc_sort_asc = !s.svc_sort_asc
                 } else {
@@ -205,7 +205,7 @@ impl ui.App<Msg> for App {
                 close_menu_state(mut s)
             }
             Msg.StartupSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.startup_sort_col == col {
                     s.startup_sort_asc = !s.startup_sort_asc
                 } else {
@@ -237,7 +237,7 @@ impl ui.App<Msg> for App {
                 s.want_refresh = true
             }
             Msg.UserSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.user_sort_col == col {
                     s.user_sort_asc = !s.user_sort_asc
                 } else {
@@ -262,7 +262,7 @@ impl ui.App<Msg> for App {
                 close_menu_state(mut s)
             }
             Msg.HistSort { col } => {
-                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return ui.Cmd.none<Msg>() }
+                if s.suppress_sort || (s.col_drag_mode != 0i64 && (s.col_drag_moved || s.col_drag_mode == 2i64)) { s.suppress_sort = false; return }
                 if s.hist_sort_col == col {
                     s.hist_sort_asc = !s.hist_sort_asc
                 } else {
@@ -816,7 +816,6 @@ impl ui.App<Msg> for App {
                 s.want_refresh = true
             }
         }
-        ui.Cmd.none<Msg>()
     }
 }
 
@@ -3368,7 +3367,7 @@ pub fn main() -> u8 {
 }
 
 pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
-    let sh = ui.Window.open(1200.0, 900.0, "Task Manager", ui_tokens.Theme.Dark, ui.SurfaceMode.Standard { unified_toolbar: true, min_w_pt: 700.0, min_h_pt: 500.0 })
+    let sh = ui.Window.open(1200.0, 900.0, "Task Manager", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard { unified_toolbar: true, min_w_pt: 700.0, min_h_pt: 500.0 })
     if !sh.is_open() { return 1u8 }
     let _ = sh.font(FACE_ICONS, "Segoe Fluent Icons", 0u8)
     if !sh.font(FACE_VAR_REG, "Segoe UI Variable Text", 0u8) {
