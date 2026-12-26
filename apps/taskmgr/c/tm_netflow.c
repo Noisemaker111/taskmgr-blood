@@ -83,7 +83,7 @@ bool tm_netflow_start(void) {
     }
     if (rc != ERROR_SUCCESS) return false;
     if (EnableTraceEx2(g_session, &k_kernel_network, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION,
-                       0, 0, 0, NULL) == ERROR_SUCCESS) {
+                       0, 0, 5000 /* wait until the kernel provider is on */, NULL) == ERROR_SUCCESS) {
         EVENT_TRACE_LOGFILEW log;
         memset(&log, 0, sizeof(log));
         log.LoggerName = (LPWSTR)SESSION_NAME;

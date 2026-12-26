@@ -17,11 +17,14 @@ int main(void) {
         tm_netflow_stop();
         return 3;
     }
+    DWORD curl_exit = 1;
     WaitForSingleObject(pi.hProcess, 60000);
+    GetExitCodeProcess(pi.hProcess, &curl_exit);
     Sleep(2500); // watch-run: ok (the trace session flushes its buffers once a second)
     unsigned long long got = tm_netflow_bytes(pi.dwProcessId);
     unsigned long long other = tm_netflow_bytes(GetCurrentProcessId());
     tm_netflow_stop();
+    printf("curl exit %lu\n", curl_exit);
     printf("curl pid %lu: %llu bytes; this process: %llu bytes\n", pi.dwProcessId, got, other);
     if (got < 5000000ull || got > 8000000ull || other != 0) {
         puts("FAIL");
