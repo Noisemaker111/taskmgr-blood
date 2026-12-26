@@ -21,6 +21,7 @@
 #include <wtsapi32.h>
 #include <powerbase.h>
 #include <d3dkmthk.h>
+#include "tm_netflow.h"
 #include <winioctl.h>
 #include <shlobj.h>
 #include <dwmapi.h>
@@ -373,6 +374,8 @@ static void fmt_proc_disk(double bps, char *out, size_t cap) {
 }
 
 static void fmt_proc_net(double bps, char *out, size_t cap) {
+    // Without administrator rights Windows gives no per-process traffic: a dash, never a zero.
+    if (!tm_netflow_on()) { scopy(out, cap, "\xe2\x80\x94"); return; }
     double mbps = (isfinite(bps) && bps > 0.0) ? bps * 8.0 / 1e6 : 0.0;
     if (mbps < 0.05) { scopy(out, cap, "0 Mbps"); return; }
     fmt_f1s(mbps, " Mbps", out, cap);
@@ -3531,7 +3534,7 @@ typedef struct PrevProc {
     uint8_t  eff_state;
     uint64_t create_time;
     int64_t  cpu_100ns;
-    uint64_t io_rw_bytes;
+    uint64_t io_rw_bytes, net_bytes;
     uint32_t last_epoch;
     uint32_t icon_slot;
     char     user[64];
@@ -6244,14 +6247,20 @@ static int parse_pid_from_instance(const char *inst) {
     return n ? (int)v : -1;
 }
 
-static int parse_gpu_engine_bucket(const char *inst) {
+// Graph slot of an engine instance, matched to the names this adapter's four graphs carry.
+static int parse_gpu_engine_bucket(const char *inst, const TmGpu *g) {
     const char *p = strstr(inst, "engtype_");
     if (!p) return -1;
     p += 8;
     if (_strnicmp(p, "3D", 2) == 0 || _strnicmp(p, "HighPriority3D", 14) == 0) return 0;
     if (_strnicmp(p, "Copy", 4) == 0) return 1;
-    if (_strnicmp(p, "VideoDecode", 11) == 0) return 2;
-    if (_strnicmp(p, "VideoProcessing", 15) == 0) return 3;
+    static const char *kinds[] = { "VideoEncode", "VideoDecode", "VideoProcessing" };
+    static const char *names[] = { "Video Encode", "Video Decode", "Video Processing" };
+    for (int k = 0; k < 3; k++) {
+        if (_strnicmp(p, kinds[k], strlen(kinds[k])) != 0) continue;
+        for (int slot = 2; slot < 4; slot++)
+            if (strcmp(g->eng_name[slot], names[k]) == 0) return slot;
+    }
     return -1;
 }
 
@@ -6289,7 +6298,7 @@ static void sample_gpus(TmSnap *b) {
         const char *inst = util->items[i].name;
         int gi = map_pdh_gpu(inst);
         if (gi < 0) continue;
-        int eng = parse_gpu_engine_bucket(inst);
+        int eng = parse_gpu_engine_bucket(inst, &g_s.gpu_defs[gi]);
         if (eng < 0) continue;
         eng_sum[gi][eng] += val;
         int pid = parse_pid_from_instance(inst);
@@ -6349,7 +6358,6 @@ static void sample_gpus(TmSnap *b) {
         hist_push(g_s.h_gpu_shr[gi], (float)g->shared_used);
     }
 
-    static const char *eng_labels[4] = { "3D", "Copy", "Video Decode", "Video Processing" };
     g_s.proc_gpu_count = 0;
     for (int k = 0; k < acc_n && g_s.proc_gpu_count < 512; k++) {
         double pct = acc_total[k];
@@ -6362,7 +6370,7 @@ static void sample_gpus(TmSnap *b) {
         pg->pct = pct;
         int eng = acc_eng[k];
         if (eng < 0 || eng > 3) eng = 0;
-        snprintf(pg->label, sizeof(pg->label), "GPU %u - %s", label_idx, eng_labels[eng]);
+        snprintf(pg->label, sizeof(pg->label), "GPU %u - %s", label_idx, g_s.gpu_defs[gi].eng_name[eng]);
     }
 
     b->gpu_count = ng;
@@ -6437,7 +6445,8 @@ static void sample_processes(TmSnap *b, double dt, bool valid_dt, double total_p
         uint64_t io_w = spi.WriteTransferCount > 0 ? (uint64_t)spi.WriteTransferCount : 0;
         uint64_t io_rw = io_r + io_w;
 
-        double cpu_pct = 0.0, raw_disk_bps = 0.0;
+        uint64_t net_total = tm_netflow_bytes(pid);
+        double cpu_pct = 0.0, raw_disk_bps = 0.0, net_bps = 0.0;
         if (!is_new && pe->last_epoch == ep - 1 && valid_dt && dt > 0.0) {
             if (cpu_100ns > pe->cpu_100ns) {
                 double dsec = (double)(cpu_100ns - pe->cpu_100ns) * 1e-7;
@@ -6445,9 +6454,11 @@ static void sample_processes(TmSnap *b, double dt, bool valid_dt, double total_p
                 if (cpu_pct > 100.0) cpu_pct = 100.0;
             }
             if (io_rw > pe->io_rw_bytes) raw_disk_bps = (double)(io_rw - pe->io_rw_bytes) / dt;
+            if (net_total > pe->net_bytes) net_bps = (double)(net_total - pe->net_bytes) / dt;
         }
         pe->cpu_100ns = cpu_100ns;
         pe->io_rw_bytes = io_rw;
+        pe->net_bytes = net_total;
         pe->last_epoch = ep;
 
         // resolve path/user/arch once per process lifetime (skipped in the fast sync baseline) and
@@ -6532,6 +6543,7 @@ static void sample_processes(TmSnap *b, double dt, bool valid_dt, double total_p
         p->io_write_bytes = io_w;
         p->io_other_bytes = spi.OtherTransferCount > 0 ? (uint64_t)spi.OtherTransferCount : 0;
         p->disk_bps = raw_disk_bps;
+        p->net_bps = net_bps;
         p->icon_slot = TM_ICON_DEFAULT_EXE;
         scopy(p->name, sizeof(p->name), name);
         scopy(p->exe_path, sizeof(p->exe_path), pe->path);
@@ -6762,8 +6774,9 @@ static void sample_tick_ex(bool fast_start, bool force) {
     ReleaseSRWLockShared(&g_lock);
     bool perf_tab = (active_tab == 1);
 
-    // PDH, GPU engine counters are only touched while the Performance tab is visible.
-    if (perf_tab) {
+    // GPU engine counters feed Processes, Performance and Users.
+    bool gpu_tab = perf_tab || active_tab == 0 || active_tab == 4;
+    if (gpu_tab) {
         pdh_init();
         pdh_collect();
     }
@@ -6773,9 +6786,9 @@ static void sample_tick_ex(bool fast_start, bool force) {
     double total_phys = 0.0;
     sample_disks(b, dt, valid_dt, &total_phys, perf_tab);
     sample_nets(b, dt, valid_dt, perf_tab);
-    if (perf_tab) {
+    if (gpu_tab) {
         sample_gpus(b);
-        g_s.perf_sampled = true;
+        if (perf_tab) g_s.perf_sampled = true;
     } else {
         g_s.proc_gpu_count = 0;
         uint32_t ng = g_s.gpu_count < TM_MAX_GPUS ? g_s.gpu_count : TM_MAX_GPUS;
@@ -6976,6 +6989,7 @@ static DWORD WINAPI sampler_thread_proc(LPVOID arg) {
     probe_disks();
     probe_nets();
     probe_gpus();
+    (void)tm_netflow_start();
     if (!atomic_load(&g_freeze_flag)) sample_tick();
     ULONGLONG last_sample = GetTickCount64();
     bool first = true;
@@ -7127,6 +7141,7 @@ void tm_sys_stop(void) {
         g_thread_handle = NULL;
     }
     if (g_wake_event) { CloseHandle(g_wake_event); g_wake_event = NULL; }
+    tm_netflow_stop();
     pdh_close();
     for (uint32_t i = 0; i < g_s.disk_track_count && i < TM_MAX_DISKS; i++) {
         close_handle_safe(g_s.disk_tracks[i].h);

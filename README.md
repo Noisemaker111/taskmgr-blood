@@ -18,6 +18,12 @@ The running app loads no `d3d11`, `d3d12`, `dxgi`, `dcomp` or `wgpu` library. Wi
 
 The search box takes plain keyboard input only: input method editors are turned off, because Windows loads Direct3D to show their indicator.
 
+## Live readings
+
+CPU, memory, disk, network and GPU are read from Windows each second; the GPU engine graphs, per-process GPU and temperature come from the display driver's own counters.
+
+Per-process **network** is the one reading Windows only gives administrators. Run the app as administrator to fill that column; otherwise it shows a dash.
+
 ## Layout
 
 - `apps/taskmgr/*.blood` — UI, state and the tabs.
