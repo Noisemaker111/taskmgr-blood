@@ -14,4 +14,6 @@ $sums = Get-ChildItem $Dist -File | Sort-Object Name | ForEach-Object {
 }
 # LF endings so `sha256sum -c` reads the file.
 [IO.File]::WriteAllText((Join-Path (Resolve-Path $Dist) 'SHA256SUMS'), ($sums -join "`n") + "`n")
+# The folder ignores itself, so it stays out of commits on branches whose .gitignore does not name it.
+Set-Content "$Dist/.gitignore" '*'
 $sums
