@@ -632,6 +632,9 @@ impl ui.App<Msg> for App {
                 s.want_refresh = true
                 close_menu_state(mut s)
             }
+            Msg.ToggleReplaceWindows => {
+                s.replace_toggle = true
+            }
             Msg.ToggleMinOnUse => {
                 s.min_on_use = !s.min_on_use
                 s.opts_dirty = true
@@ -2564,6 +2567,7 @@ priv fn zero_hist() -> [f32; 60] {
 priv fn refresh_snap(mut s: App, force_static: bool) needs { TmHost } {
     let g: u64 = TmHost.snap_begin()
     s.snap_gen = g
+    s.replaces_windows = TmHost.replaces_windows() != 0u64
     s.snap.hdr_cpu = c_str(1u32, 0u32, 0u32)
     s.snap.hdr_mem = c_str(2u32, 0u32, 0u32)
     s.snap.hdr_disk = c_str(3u32, 0u32, 0u32)
@@ -3825,6 +3829,10 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
             sync_opts(mut app, mock_on)
             app.opts_dirty = false
             dirty = true
+        }
+        if app.replace_toggle {
+            app.replace_toggle = false
+            TmHost.set_replaces_windows(if app.replaces_windows { 0u64 } else { 1u64 })
         }
         let gen_now: u64 = TmHost.poll_gen()
         let snap_changed: bool = gen_now != app.snap_gen || app.want_refresh
