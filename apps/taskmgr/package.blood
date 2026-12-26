@@ -9,7 +9,7 @@ Package {
     ffi: .Some { value: Ffi {
         symbols: ["tm_*"]
         windows: Link {
-            c_sources: ["c/tm_sys.c", "c/tm_meta.c", "c/tm_actions.c", "c/tm_win.c", "c/tm_mock.c"]
+            c_sources: ["c/tm_sys.c", "c/tm_meta.c", "c/tm_actions.c", "c/tm_win.c", "c/tm_mock.c", "c/tm_netflow.c"]
             include_dirs: ["c"]
             c_flags: ["-std=c23", "-Oz", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS", "-Wno-unused-parameter"]
             libs: [

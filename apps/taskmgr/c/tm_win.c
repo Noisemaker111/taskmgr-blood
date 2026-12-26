@@ -429,10 +429,10 @@ static SavedSettings g_saved = {{
     1,              // 14 mem_values
     1,              // 15 disk_values
     1,              // 16 net_values
-    0x3F,           // 17 proc_col_mask
+    0x7F,           // 17 proc_col_mask
     0x0F,           // 18 hist_col_mask
     0x0F,           // 19 startup_col_mask
-    0x3F,           // 20 user_col_mask
+    0x7F,           // 20 user_col_mask
     0x1F,           // 21 svc_col_mask
     0, 1200, 900,   // 22..24 win_y, win_w, win_h
     0,              // 25 win_max

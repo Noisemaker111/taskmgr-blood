@@ -1,0 +1,17 @@
+name: netflow
+on:
+  pull_request:
+    paths: ['apps/taskmgr/c/tm_netflow.*', 'tests/netflow_test.c', '.github/workflows/netflow.yml']
+  workflow_dispatch:
+jobs:
+  per-process-network:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run as administrator
+        run: |
+          clang -std=c23 -O2 -DUNICODE -D_UNICODE -o netflow_test.exe tests/netflow_test.c apps/taskmgr/c/tm_netflow.c -ladvapi32
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./netflow_test.exe
+          exit $LASTEXITCODE
