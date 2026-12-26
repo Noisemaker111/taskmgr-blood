@@ -8,11 +8,8 @@ name: release
 # Release: set TM_VERSION in apps/taskmgr/c/tm_win.c, add docs/releases/v<version>.md, merge,
 # then push the tag v<version> (or run this workflow on main with "publish" ticked).
 
-# A push to main only builds: it saves the compiler cache that tag builds start from.
-
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
     paths: ['.github/workflows/release.yml', 'scripts/**', 'docs/releases/**', 'apps/**', 'pkg/**', 'build.ps1']
@@ -63,27 +60,16 @@ jobs:
           if (-not (Test-Path "docs/releases/v$version.md")) { throw "docs/releases/v$version.md is missing" }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      # The compiler, and what it has already compiled. A tag build can only read caches saved on main.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ${{ runner.temp }}\blood
-            ~\AppData\Local\blood
-          key: blood-${{ env.BLOOD_VERSION }}-${{ hashFiles('apps/**', 'pkg/**', '*.blood') }}
-          restore-keys: blood-${{ env.BLOOD_VERSION }}-
-
       - name: Install Blood
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = "blood-$env:BLOOD_VERSION-windows-x86_64.zip"
-          if (-not (Test-Path "$env:RUNNER_TEMP/blood/bin/blood.exe")) {
-            gh release download "v$env:BLOOD_VERSION" -R anomalyco/blood -p $zip -D $env:RUNNER_TEMP
-            if ($LASTEXITCODE -ne 0) { throw 'Blood download failed' }
-            $got = (Get-FileHash "$env:RUNNER_TEMP/$zip" -Algorithm SHA256).Hash.ToLower()
-            if ($got -ne $env:BLOOD_SHA256) { throw "Blood checksum mismatch: $got" }
-            Expand-Archive "$env:RUNNER_TEMP/$zip" "$env:RUNNER_TEMP/blood"
-          }
+          gh release download "v$env:BLOOD_VERSION" -R anomalyco/blood -p $zip -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Blood download failed' }
+          $got = (Get-FileHash "$env:RUNNER_TEMP/$zip" -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $env:BLOOD_SHA256) { throw "Blood checksum mismatch: $got" }
+          Expand-Archive "$env:RUNNER_TEMP/$zip" "$env:RUNNER_TEMP/blood"
           "$env:RUNNER_TEMP/blood/bin" >> $env:GITHUB_PATH
           "BLOOD_STD_STORE=$env:RUNNER_TEMP\blood\share\blood\std-store" >> $env:GITHUB_ENV
 
@@ -107,7 +93,7 @@ jobs:
 
   publish:
     needs: [verify, build]
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
