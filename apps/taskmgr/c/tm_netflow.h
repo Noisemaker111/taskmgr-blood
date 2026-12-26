@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 bool tm_netflow_start(void);
+// Delivers buffered events before returning; totals stay readable afterwards.
 void tm_netflow_stop(void);
 bool tm_netflow_on(void);
 // Bytes sent plus received by `pid` since start().
