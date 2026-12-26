@@ -17,12 +17,15 @@ int main(void) {
         tm_netflow_stop();
         return 3;
     }
+    extern uint32_t dbg_pid; extern void tm_netflow_dump(uint32_t);
+    dbg_pid = pi.dwProcessId;
     DWORD curl_exit = 1;
     WaitForSingleObject(pi.hProcess, 60000);
     GetExitCodeProcess(pi.hProcess, &curl_exit);
     Sleep(2500); // watch-run: ok (the trace session flushes its buffers once a second)
     unsigned long long got = tm_netflow_bytes(pi.dwProcessId);
     unsigned long long other = tm_netflow_bytes(GetCurrentProcessId());
+    tm_netflow_dump(pi.dwProcessId);
     tm_netflow_stop();
     WIN32_FILE_ATTRIBUTE_DATA file = { 0 };
     GetFileAttributesExW(L"netflow_download.bin", GetFileExInfoStandard, &file);
