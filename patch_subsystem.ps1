@@ -1,4 +1,4 @@
-param([string]$ExePath = "C:\blood-work\taskmgr-blood\taskmgr.exe")
+param([string]$ExePath = (Join-Path $PSScriptRoot 'taskmgr-blood.exe'))
 $bytes = [System.IO.File]::ReadAllBytes($ExePath)
 $pe = [BitConverter]::ToInt32($bytes, 0x3C)
 $magic = [BitConverter]::ToUInt16($bytes, $pe + 0x18)

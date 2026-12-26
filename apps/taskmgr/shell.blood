@@ -35,7 +35,7 @@ priv fn sh_cap_btn<Msg>(mut v: ui.View<Msg>, key: str, glyph: str, hovered: bool
             v.row("g", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, top: 0.0, right: rpad, bottom: 2.0 }, align: .Center }, |mut v| {
                 v.spacer("s0", .Fill, .Fixed { pt: 1.0 })
                 if is_min {
-                    v.row("minbar", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 0.6667 }, bg: c_text() }, |mut v| {})
+                    v.row("minbar", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 1.0 }, snap: true, bg: c_text() }, |mut v| {})
                 } else {
                     draw_glyph(mut v, "ic", glyph, 16.0, 10.0, c_text())
                 }
@@ -141,7 +141,7 @@ pub fn draw_shell(s: App, mut v: ui.View<Msg>) {
                         v.row("sin", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 14.5, top: 0.0, right: 6.0, bottom: 0.0 }, align: .Center, gap: 10.5 }, |mut v| {
                             draw_glyph(mut v, "sic", IC_SEARCH, 14.0, 11.5, rgb(0xD2D2D2u32))
                             v.field_in("search", "Type a name, publisher, or PID to search", .Fill, .Fixed { pt: 28.0 }, f_search(), s.search, on_search_change)
-                            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(q_ink), caret_ink: .Some(c_text()) })
+                            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()), ink_color: .Some(q_ink), caret_ink: .Some(c_text()) })
                             if has_q {
                                 let clr_bg: ui.Color = if clr_hov { c_cap_hover() } else { ui.Color.clear() }
                                 v.stack("clr", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, radius: 3.0, bg: clr_bg }, |mut v| {
@@ -200,7 +200,7 @@ pub fn draw_shell(s: App, mut v: ui.View<Msg>) {
             // 10% black Mica seam on the top and left edges only (radii 9.3333 = 8 pt inner + 2 px seam);
             // its padded children start flush at the interior (364, 80) and extend to the right/bottom edges.
             let g = v.open_stack("card", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 1.3333, top: 1.3333, right: 1.3333, bottom: 1.3333 }, clip: true })
-            v.style(ui.Style {
+            v.patch(ui.Patch {
                 fill_color: .Some(ui.Color.clear())
                 radii: .Some(ui.CornerRadii.new(9.3333, 0.0, 0.0, 0.0))
                 border_w: 1.3333
@@ -208,7 +208,7 @@ pub fn draw_shell(s: App, mut v: ui.View<Msg>) {
                 clip_children: true
             })
             let gb = v.open_col("card_bg", ui.Box { w: .Fill, h: .Fill })
-            v.style(ui.Style {
+            v.patch(ui.Patch {
                 fill_color: .Some(c_card_bg())
                 radii: .Some(ui.CornerRadii.new(8.0, 0.0, 0.0, 0.0))
                 border_w: 0.0
@@ -216,7 +216,7 @@ pub fn draw_shell(s: App, mut v: ui.View<Msg>) {
             })
             v.end(move gb)
             let gc = v.open_col("card_in", ui.Box { w: .Fill, h: .Fill })
-            v.style(ui.Style {
+            v.patch(ui.Patch {
                 radii: .Some(ui.CornerRadii.new(8.0, 0.0, 0.0, 0.0))
                 border_w: 0.0
                 clip_children: true

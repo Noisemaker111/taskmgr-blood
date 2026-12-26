@@ -116,8 +116,8 @@ priv fn draw_perf_cmd_bar(mut v: ui.View<Msg>, more_x: f32, more_y: f32, sub_idx
                 draw_glyph(mut v, "ic", IC_RUN_TASK, 16.0, 15.5, c_text())
                 draw_txt(mut v, "lb", "Run new task", f_cmd(), c_text())
             })
-            v.button_box("hit", "", .Fill, .Fill, f_cmd(), Msg.OpenModal { kind: ModalKind.RunNewTask, pid: 0u64, title: "Create new task" })
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_cmd(), Msg.OpenModal { kind: ModalKind.RunNewTask, pid: 0u64, title: "Create new task" })
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         })
         v.spacer("sp_sep_l", .Fixed { pt: 5.3333 }, .Fixed { pt: 1.0 })
         v.col("sepw", ui.Box {
@@ -135,8 +135,8 @@ priv fn draw_perf_cmd_bar(mut v: ui.View<Msg>, more_x: f32, more_y: f32, sub_idx
             }, |mut v| {
                 draw_glyph(mut v, "ic", IC_MORE, 24.0, 19.5, c_text())
             })
-            v.button_box("hit", "", .Fill, .Fill, f_cmd(), Msg.OpenMenu { kind: MenuKind.PerfMore, x: more_x, y: more_y, pid: 0u64, idx: sub_idx, text: "" })
-            v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+            v.button_font("hit", "", .Fill, .Fill, f_cmd(), Msg.OpenMenu { kind: MenuKind.PerfMore, x: more_x, y: more_y, pid: 0u64, idx: sub_idx, text: "" })
+            v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
         })
     })
     v.row("perf_cmd_div", ui.Box { w: .Fill, h: .Fixed { pt: PERF_CMD_DIV_H }, bg: c_divider() }, |mut v| {})

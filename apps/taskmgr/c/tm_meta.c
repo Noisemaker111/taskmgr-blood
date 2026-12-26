@@ -1102,7 +1102,7 @@ static void query_pkg_family(HANDLE h, const wchar_t *aumid, char *out, size_t c
         }
     }
     if (!h) return;
-    FnGetPackageFamilyName fn = (FnGetPackageFamilyName)load_proc_once(&g_fn_get_pfn, L"kernel32.dll", "GetPackageFamilyName");
+    FnGetPackageFamilyName fn = (FnGetPackageFamilyName)load_proc_once(&g_fn_get_pfn, GetModuleHandleW(L"kernel32.dll"), "GetPackageFamilyName");
     if (!fn) return;
     wchar_t buf[160];
     UINT32 len = 160;

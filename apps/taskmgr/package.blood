@@ -3,7 +3,7 @@ Package {
     entry: "taskmgr.main"
     deps: [
         Dep { name: "abi", allow_ffi: true },
-        Dep { name: "ui_tokens" },
+        Dep { name: "ui.tokens" },
         Dep { name: "ui", allow_ffi: true },
     ]
     ffi: .Some { value: Ffi {

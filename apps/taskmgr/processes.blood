@@ -268,7 +268,7 @@ pub fn draw_processes(s: App, mut v: ui.View<Msg>) {
                             v.row("sdiv", ui.Box { w: .Fixed { pt: PR_VLINE }, h: .Fill, bg: rgb(0x3A3A3Au32) }, |mut v| {})
                         })
                         let gf = v.open_row("bd", ui.Box { w: .Fixed { pt: fw }, h: .Fill })
-                        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: PR_CRISP, border_color: .Some(rgb(0xFFFFFFu32)) })
+                        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: PR_CRISP, border_color: .Some(rgb(0xFFFFFFu32)) })
                         v.end(move gf)
                     })
                 })
@@ -447,8 +447,8 @@ pub fn draw_processes(s: App, mut v: ui.View<Msg>) {
                                 if is_grp {
                                     v.row("expwrap", ui.Box { w: .Fill, h: .Fill }, |mut v| {
                                         v.spacer("e0", .Fixed { pt: 13.3333 }, .Fixed { pt: 1.0 })
-                                        v.button_box("exp", "", .Fixed { pt: 16.0 }, .Fill, f_small(), Msg.ProcToggleGroup { group_id: row.group_id })
-                                        v.style(ui.Style { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
+                                        v.button_font("exp", "", .Fixed { pt: 16.0 }, .Fill, f_small(), Msg.ProcToggleGroup { group_id: row.group_id })
+                                        v.patch(ui.Patch { fill_color: .Some(ui.Color.clear()), border_w: 0.0, border_color: .Some(ui.Color.clear()) })
                                         v.spacer("e1", .Fill, .Fixed { pt: 1.0 })
                                     })
                                 }
