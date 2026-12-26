@@ -25,7 +25,7 @@ $bad = $names | Where-Object { $_ -match $banned }
 if ($bad) { throw "exe imports GPU libraries: $($bad -join ', ')" }
 
 $shot = Join-Path $work 'shot.png'
-$p = Start-Process $Exe -ArgumentList '--tab', 'performance', '--screenshot', "`"$shot`"" -PassThru
+$p = Start-Process $Exe -ArgumentList '--tab', 'performance', '--delay', '1', '--screenshot', "`"$shot`"" -PassThru
 if (-not $p.WaitForExit(60000)) { $p.Kill(); throw '--screenshot did not finish' }
 if ($p.ExitCode -ne 0 -or (Get-Item $shot).Length -lt 10KB) { throw "--screenshot failed (exit $($p.ExitCode))" }
 
@@ -34,7 +34,11 @@ if ($Window) {
     foreach ($tab in 'processes', 'performance', 'users') {
         $p = Start-Process $Exe -ArgumentList '--tab', $tab -PassThru
         try {
-            Start-Sleep 8
+            $deadline = (Get-Date).AddSeconds(30)
+            do { Start-Sleep -Milliseconds 200; $p.Refresh() }
+            until ($p.HasExited -or $p.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+            # Two one-second readings, so the graphics card queries have run.
+            Start-Sleep -Milliseconds 2500
             $p.Refresh()
             if ($p.HasExited) { throw "the app exited on the $tab tab (exit $($p.ExitCode))" }
             if ($p.MainWindowHandle -eq 0) { throw "no window on the $tab tab" }
