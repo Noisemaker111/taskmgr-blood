@@ -13,24 +13,6 @@
 #include <wchar.h>
 
 // ============================================================================
-// Mock overlay hook (tm_mock.c / tm_mock.h, Agent 1A)
-// ============================================================================
-// tm_mock.h may not exist in standalone builds; fall back to the frozen
-// prototypes so this translation unit always compiles and links once the mock
-// implementation is present.
-#if defined(__has_include)
-#  if __has_include("tm_mock.h")
-#    include "tm_mock.h"
-#    define TM_MOCK_HEADER_PRESENT 1
-#  endif
-#endif
-#ifndef TM_MOCK_HEADER_PRESENT
-extern bool tm_mock_active(void);
-extern uint64_t tm_mock_get_icon(uint32_t slot, uint8_t *out, uint64_t cap);
-extern uint32_t tm_mock_icon_rev(uint32_t slot);
-#endif
-
-// ============================================================================
 // Constants / types
 // ============================================================================
 
@@ -2057,10 +2039,6 @@ static uint32_t tm_meta_icon_for_path_aumid(const wchar_t *path, const wchar_t *
 }
 
 uint32_t tm_meta_icon_rev(uint32_t slot) {
-    if (tm_mock_active()) {
-        uint32_t r = tm_mock_icon_rev(slot);
-        if (r != 0) return r;
-    }
     // Slot 0 is not an icon: it returns the global monotonic icon generation.
     // The UI polls this single value instead of scanning all 200 slots.
     if (slot == 0u) return atomic_load_explicit(&g_icon_gen, memory_order_acquire);
@@ -2069,10 +2047,6 @@ uint32_t tm_meta_icon_rev(uint32_t slot) {
 }
 
 uint64_t tm_get_icon(uint32_t slot, uint8_t *out, uint64_t cap) {
-    if (tm_mock_active()) {
-        uint64_t r = tm_mock_get_icon(slot, out, cap);
-        if (r != 0) return r;
-    }
     if (slot >= TM_ICON_SLOTS) return 0;
     AcquireSRWLockShared(&g_icon_lock);
     TmIconSlot *e = &g_icon_slots[slot];

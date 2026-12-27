@@ -1,6 +1,5 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "tm_internal.h"
-#include "tm_mock.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1224,7 +1223,7 @@ static void remove_tray_icon(void) {
 
 void tm_win_update_tray(double cpu_pct) {
     if (tm_capturing()) return;
-    if (g_headless || tm_mock_active()) return;
+    if (g_headless) return;
     HWND hwnd = tm_win_hwnd();
     if (!hwnd) return;
     int pct_i;
@@ -2550,24 +2549,9 @@ uint64_t tm_init(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     parse_launch_cfg(&cfg, w_pt);
     g_wm_taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
 
-    // Deterministic mock loader: TASKMGR_MOCK_JSON points at a captured snapshot
-    // JSON (plus optional TASKMGR_MOCK_ICONS dir). Mock mode never touches the
-    // user's settings.json, never adds a tray icon and never starts the sampler.
-    wchar_t mock_path[1024];
-    wchar_t mock_icons[1024];
-    mock_path[0] = 0;
-    mock_icons[0] = 0;
-    bool mock_env = false;
-    if (GetEnvironmentVariableW(L"TASKMGR_MOCK_JSON", mock_path, 1024) > 0 && mock_path[0]) {
-        mock_path[1023] = 0;
-        if (GetEnvironmentVariableW(L"TASKMGR_MOCK_ICONS", mock_icons, 1024) > 0) mock_icons[1023] = 0;
-        (void)tm_mock_load(mock_path, mock_icons[0] ? mock_icons : NULL);
-        mock_env = true;
-    }
-
     g_headless = cfg.headless;
     g_opaque = cfg.opaque;
-    g_no_persist = cfg.headless || cfg.no_persist || host == 0 || mock_env;
+    g_no_persist = cfg.headless || cfg.no_persist || host == 0;
     g_settings_active = !g_no_persist;
     if (g_settings_active) load_settings();
     atomic_store(&g_tab_explicit, cfg.tab_set ? 1 : 0);
@@ -2581,8 +2565,8 @@ uint64_t tm_init(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
         atomic_store(&g_hide_minimized, 0);
     }
 
-    // Single-instance check (skipped for headless renders, mock captures and explicit multi-instance runs).
-    if (!cfg.headless && !cfg.allow_multi && !mock_env) {
+    // Single-instance check (skipped for headless renders and explicit multi-instance runs).
+    if (!cfg.headless && !cfg.allow_multi) {
         if (!g_mutex) {
             g_mutex = CreateMutexW(NULL, FALSE, L"Local\\BloodTaskMgrSingleInstance");
             if (g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -2710,7 +2694,7 @@ uint64_t tm_init(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
         }
     }
 
-    if (!tm_mock_active()) tm_sys_start(host);
+    tm_sys_start(host);
 
     if (g_saved_loaded) {
         tm_set_opt_sys(TM_OPT_GROUP_BY_TYPE, g_saved.v[SV_GROUP_BY_TYPE]);
@@ -2767,7 +2751,6 @@ void tm_shutdown(void) {
     if (g_app_icon_small) { DestroyIcon(g_app_icon_small); g_app_icon_small = NULL; }
     if (g_app_icon_big) { DestroyIcon(g_app_icon_big); g_app_icon_big = NULL; }
     ReleaseSRWLockExclusive(&g_ui_lock);
-    if (tm_mock_active()) tm_mock_free();
     HWND hwnd = tm_win_hwnd();
     if (hwnd && atomic_exchange(&g_subclassed, 0)) {
         if (IsWindow(hwnd)) RemoveWindowSubclass(hwnd, tm_subclass_proc, 1);
@@ -2810,8 +2793,6 @@ int64_t tm_get_i64(uint32_t cat, uint32_t a, uint32_t b) {
         case TM_I_DBLCLICK_X: return (int64_t)atomic_load(&g_dblclick_x);
         case TM_I_DBLCLICK_Y: return (int64_t)atomic_load(&g_dblclick_y);
         case TM_I_ACCENT_RGB: {
-            // Mock mode: 513 is the captured accent override (0 = default slate -> #9EABAE).
-            if (tm_mock_active()) return tm_mock_get_i64(513, 0, 0);
             uint32_t acc = (uint32_t)atomic_load(&g_accent_rgb);
             // Default Windows slate accent -> 0 so theme.blood uses #9EABAE (matching Taskmgr.exe).
             if (acc == 0x8FA1ABu) return 0;
@@ -2869,16 +2850,12 @@ int64_t tm_get_i64(uint32_t cat, uint32_t a, uint32_t b) {
             return tm_get_i64_sys(cat, a, b);
         case TM_I_SAVED_OPT: return settings_get_i64(a);
         case TM_I_ICON_DIRTY_COUNT:
-            return (int64_t)(tm_mock_active() ? tm_mock_icon_rev(0) : tm_meta_icon_rev(0));
+            return (int64_t)tm_meta_icon_rev(0);
         case TM_I_ICON_REV:
-            return (int64_t)(tm_mock_active() ? tm_mock_icon_rev(a) : tm_meta_icon_rev(a));
+            return (int64_t)tm_meta_icon_rev(a);
         default: break;
     }
-    if (cat >= 500u && cat <= 520u) {
-        return tm_mock_active() ? tm_mock_get_i64(cat, a, b) : 0;
-    }
     if (cat >= TM_I_AFFINITY_MASK && cat <= TM_I_WAIT_CHAIN_DEADLOCK) {
-        if (tm_mock_active()) return tm_mock_get_i64(cat, a, b);
         return tm_actions_get_i64(cat, a, b);
     }
     return tm_get_i64_sys(cat, a, b);
@@ -2929,8 +2906,7 @@ void tm_set_opt(uint32_t key, int64_t val) {
             break;
     }
     if (changed) persist_settings();
-    if (tm_mock_active()) tm_mock_set_opt(key, val);
-    else tm_set_opt_sys(key, val);
+    tm_set_opt_sys(key, val);
 }
 
 int64_t tm_action(uint32_t act, uint64_t a, uint64_t b, const uint8_t *text, uint64_t len) {
@@ -2949,7 +2925,6 @@ int64_t tm_action(uint32_t act, uint64_t a, uint64_t b, const uint8_t *text, uin
             PostMessageW(hwnd, WM_CLOSE, 0, 0);
             return 1;
         default:
-            if (tm_mock_active() && act >= 10u) return tm_mock_action(act, a, b, text, len);
             return tm_action_sys(act, a, b, text, len);
     }
 }

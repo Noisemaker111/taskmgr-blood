@@ -36,7 +36,6 @@
 
 #include "tm_abi.h"
 #include "tm_internal.h"
-#include "tm_mock.h"
 
 #ifndef TM_S_COL_LAYOUT
 #define TM_S_COL_LAYOUT 266u
@@ -1956,7 +1955,6 @@ static int64_t get_i64_locked(const TmSnap *s, uint32_t cat, uint32_t a, uint32_
 }
 
 int64_t tm_get_i64_sys(uint32_t cat, uint32_t a, uint32_t b) {
-    if (tm_mock_active()) return tm_mock_get_i64(cat, a, b);
     AcquireSRWLockShared(&g_snap_lock);
     const TmSnap *s = snap_read_locked();
     int64_t r = s ? get_i64_locked(s, cat, a, b)
@@ -2004,7 +2002,6 @@ static double get_f64_locked(const TmSnap *s, uint32_t cat, uint32_t a, uint32_t
 }
 
 double tm_get_f64(uint32_t cat, uint32_t a, uint32_t b) {
-    if (tm_mock_active()) return tm_mock_get_f64(cat, a, b);
     AcquireSRWLockShared(&g_snap_lock);
     const TmSnap *s = snap_read_locked();
     double r = s ? get_f64_locked(s, cat, a, b) : 0.0;
@@ -2628,10 +2625,8 @@ static uint64_t get_str_locked(const TmSnap *s, uint32_t cat, uint32_t a, uint32
 
 uint64_t tm_get_str(uint32_t cat, uint32_t a, uint32_t b, uint8_t *out, uint64_t cap) {
     if (cat == TM_S_COL_LAYOUT) {
-        if (tm_mock_active()) return 0;
         return tm_win_get_col_order(a, out, cap);
     }
-    if (tm_mock_active()) return tm_mock_get_str(cat, a, b, out, cap);
     int show_values = atomic_load_explicit(&g_show_values, memory_order_relaxed);
     int show_full_user = atomic_load_explicit(&g_show_full_user, memory_order_relaxed);
     int mem_values = atomic_load_explicit(&g_mem_values, memory_order_relaxed);
@@ -2733,7 +2728,6 @@ static uint64_t get_f32s_locked(const TmSnap *s, uint32_t cat, uint32_t a, uint3
 }
 
 uint64_t tm_get_f32s(uint32_t cat, uint32_t a, uint32_t b, float *out, uint64_t cap) {
-    if (tm_mock_active()) return tm_mock_get_f32s(cat, a, b, out, cap);
     if (!out) return 0;
     AcquireSRWLockShared(&g_snap_lock);
     const TmSnap *s = snap_read_locked();
@@ -2743,12 +2737,10 @@ uint64_t tm_get_f32s(uint32_t cat, uint32_t a, uint32_t b, float *out, uint64_t 
 }
 
 uint64_t tm_poll_gen(void) {
-    if (tm_mock_active()) return tm_mock_gen();
     return (uint64_t)atomic_load(&g_gen);
 }
 
 uint64_t tm_snap_begin(void) {
-    if (tm_mock_active()) return tm_mock_gen();
     AcquireSRWLockShared(&g_snap_lock);
     TmSnap *s = atomic_load(&g_ui_ptr);
     TmSnap *old = tls_snap;
@@ -2767,7 +2759,6 @@ uint64_t tm_snap_begin(void) {
 // ============================================================================
 
 void tm_set_opt_sys(uint32_t key, int64_t val) {
-    if (tm_mock_active()) { tm_mock_set_opt(key, val); return; }
     bool view_dirty = false;
     bool wake = false;
     bool tab_changed = false;
@@ -2890,7 +2881,6 @@ void tm_set_opt_sys(uint32_t key, int64_t val) {
 }
 
 void tm_set_str(uint32_t key, const uint8_t *s, uint64_t len) {
-    if (tm_mock_active()) { tm_mock_set_str(key, s, len); return; }
     if (key >= TM_STR_COL_ORDER_PROC && key <= TM_STR_COL_ORDER_SVC) {
         tm_win_set_col_order(key, s, len);
         return;

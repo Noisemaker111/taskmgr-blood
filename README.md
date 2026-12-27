@@ -81,5 +81,4 @@ Set `TM_VERSION` in `apps/taskmgr/c/tm_win.c`, add `docs/releases/v<version>.md`
 - `apps/taskmgr/*.blood`: UI, state and the tabs.
 - `apps/taskmgr/c/`: Win32/NT telemetry and actions (`tm_*`).
 - `pkg/`: Blood 0.0.19's `abi` and `ui` packages (see `pkg/LICENSE`), with `pkg/ui/win/sw_win.c`, the original author's software renderer ported to 0.0.19, in place of the Direct3D one.
-- `tests/`, `*_blade.ps1`, `bench.json`: the original author's scripts and measurements, taken on Blood 0.0.12 on their machine (`tests/netflow_test.c` is this fork's).
-- `DROPIN_GAPS.md`: the original author's notes on gaps against stock Task Manager.
+- `tests/netflow_test.c`: the per-process network test, run as administrator on every release.

@@ -3250,7 +3250,7 @@ priv fn hover_key(s: App, mx: f32, my: f32) -> i64 {
     return key
 }
 
-priv fn sync_opts(mut s: App, mock_on: bool) needs { TmHost } {
+priv fn sync_opts(mut s: App) needs { TmHost } {
     TmHost.set_opt(1u32, s.proc_sort_col.to_i64())
     TmHost.set_opt(2u32, if s.proc_sort_asc { 1i64 } else { 0i64 })
     TmHost.set_opt(3u32, if s.group_by_type { 1i64 } else { 0i64 })
@@ -3291,20 +3291,18 @@ priv fn sync_opts(mut s: App, mock_on: bool) needs { TmHost } {
     TmHost.set_opt(42u32, s.user_col_mask.to_i64())
     TmHost.set_opt(43u32, s.svc_col_mask.to_i64())
     if s.col_order_dirty {
-        if !mock_on {
-            let o0: str = fmt_col_order(s, 0i64)
-            let o1: str = fmt_col_order(s, 2i64)
-            let o2: str = fmt_col_order(s, 3i64)
-            let o3: str = fmt_col_order(s, 4i64)
-            let o4: str = fmt_col_order(s, 5i64)
-            let o5: str = fmt_col_order(s, 6i64)
-            c_set_str(2u32, o0)
-            c_set_str(3u32, o1)
-            c_set_str(4u32, o2)
-            c_set_str(5u32, o3)
-            c_set_str(6u32, o4)
-            c_set_str(7u32, o5)
-        }
+        let o0: str = fmt_col_order(s, 0i64)
+        let o1: str = fmt_col_order(s, 2i64)
+        let o2: str = fmt_col_order(s, 3i64)
+        let o3: str = fmt_col_order(s, 4i64)
+        let o4: str = fmt_col_order(s, 5i64)
+        let o5: str = fmt_col_order(s, 6i64)
+        c_set_str(2u32, o0)
+        c_set_str(3u32, o1)
+        c_set_str(4u32, o2)
+        c_set_str(5u32, o3)
+        c_set_str(6u32, o4)
+        c_set_str(7u32, o5)
         s.col_order_dirty = false
     }
 }
@@ -3403,7 +3401,6 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
     }
 
     let saved_loaded: bool = c_i64(400u32, 100u32, 0u32) == 1i64
-    let mock_on: bool = c_i64(500u32, 0u32, 0u32) == 1i64
     if saved_loaded {
         app.default_tab = c_i64(400u32, 0u32, 0u32).to_u32()
         let sp0 = c_i64(400u32, 1u32, 0u32)
@@ -3422,24 +3419,22 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
         app.mem_values = c_i64(400u32, 14u32, 0u32) != 0i64
         app.disk_values = c_i64(400u32, 15u32, 0u32) != 0i64
         app.net_values = c_i64(400u32, 16u32, 0u32) != 0i64
-        if !mock_on {
-            let pcm0: u32 = c_i64(400u32, 17u32, 0u32).to_u32()
-            if pcm0 != 0u32 { app.proc_col_mask = pcm0 }
-            let hcm0: u32 = c_i64(400u32, 18u32, 0u32).to_u32()
-            if hcm0 != 0u32 { app.hist_col_mask = hcm0 }
-            let scm0: u32 = c_i64(400u32, 19u32, 0u32).to_u32()
-            if scm0 != 0u32 { app.startup_col_mask = scm0 }
-            let ucm0: u32 = c_i64(400u32, 20u32, 0u32).to_u32()
-            if ucm0 != 0u32 { app.user_col_mask = ucm0 }
-            let vcm0: u32 = c_i64(400u32, 21u32, 0u32).to_u32()
-            if vcm0 != 0u32 { app.svc_col_mask = vcm0 }
-            load_col_order(mut app, 0i64)
-            load_col_order(mut app, 2i64)
-            load_col_order(mut app, 3i64)
-            load_col_order(mut app, 4i64)
-            load_col_order(mut app, 5i64)
-            load_col_order(mut app, 6i64)
-        }
+        let pcm0: u32 = c_i64(400u32, 17u32, 0u32).to_u32()
+        if pcm0 != 0u32 { app.proc_col_mask = pcm0 }
+        let hcm0: u32 = c_i64(400u32, 18u32, 0u32).to_u32()
+        if hcm0 != 0u32 { app.hist_col_mask = hcm0 }
+        let scm0: u32 = c_i64(400u32, 19u32, 0u32).to_u32()
+        if scm0 != 0u32 { app.startup_col_mask = scm0 }
+        let ucm0: u32 = c_i64(400u32, 20u32, 0u32).to_u32()
+        if ucm0 != 0u32 { app.user_col_mask = ucm0 }
+        let vcm0: u32 = c_i64(400u32, 21u32, 0u32).to_u32()
+        if vcm0 != 0u32 { app.svc_col_mask = vcm0 }
+        load_col_order(mut app, 0i64)
+        load_col_order(mut app, 2i64)
+        load_col_order(mut app, 3i64)
+        load_col_order(mut app, 4i64)
+        load_col_order(mut app, 5i64)
+        load_col_order(mut app, 6i64)
     }
     app.opaque = (flags & 2u64) != 0u64
     let flag_nav: bool = (flags & 4u64) != 0u64
@@ -3457,7 +3452,7 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
     if wh0 > 100i64 { app.win_h = wh0.to_f32() }
     if saved_loaded {
         app.nav_user_set = true
-    } else if !mock_on {
+    } else {
         let width_nav: bool = app.win_w >= 1000.0
         if flag_nav != width_nav { app.nav_user_set = true }
     }
@@ -3474,77 +3469,11 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
     let last_hwheel_dx: i64 = c_i64(46u32, 0u32, 0u32)
     let last_key_seq: i64 = c_i64(30u32, 0u32, 0u32)
 
-    // Deterministic mock mode (TASKMGR_MOCK_JSON): hydrate the initial UI state
-    // from the capture so frame 0 matches the reference exactly.
-    let mock_mx: f32 = -1.0
-    let mock_my: f32 = -1.0
-    let mock_sel_row: i64 = -1i64
-    if mock_on {
-        app.proc_sort_col = c_i64(501u32, 0u32, 0u32).to_u32()
-        app.proc_sort_asc = c_i64(502u32, 0u32, 0u32) != 0i64
-        app.group_by_type = c_i64(503u32, 0u32, 0u32) != 0i64
-        app.show_logical_cpu = c_i64(507u32, 0u32, 0u32) != 0i64
-        app.show_kernel_times = c_i64(508u32, 0u32, 0u32) != 0i64
-        app.show_values = c_i64(509u32, 0u32, 0u32) != 0i64
-        app.show_full_user = c_i64(510u32, 0u32, 0u32) != 0i64
-        app.detail_sel_pid = c_i64(514u32, 0u32, 0u32).to_u64()
-        let ssn0: str = c_str(515u32, 0u32, 0u32)
-        if ssn0.len > 0u64 { app.svc_sel_name = ssn0 }
-        let mxi0: i64 = c_i64(505u32, 0u32, 0u32)
-        let myi0: i64 = c_i64(506u32, 0u32, 0u32)
-        if mxi0 >= 0i64 && myi0 >= 0i64 {
-            mock_mx = mxi0.to_f32()
-            mock_my = myi0.to_f32()
-            app.mouse_x = mock_mx
-            app.mouse_y = mock_my
-        }
-        let sr0: i64 = c_i64(504u32, 0u32, 0u32)
-        if sr0 >= 0i64 {
-            mock_sel_row = sr0
-            app.proc_sel_pid = sr0.to_u64()
-        }
-        let sc0: i64 = c_i64(511u32, 0u32, 0u32)
-        if sc0 > 0i64 {
-            let scf: f32 = sc0.to_f32()
-            app.proc_scroll = scf
-            match app.tab {
-                Tab.Details => { app.detail_scroll = scf }
-                Tab.Services => { app.svc_scroll = scf }
-                Tab.Startup => { app.startup_scroll = scf }
-                Tab.Users => { app.user_scroll = scf }
-                Tab.AppHistory => { app.hist_scroll = scf }
-                _ => {}
-            }
-        }
-    }
-
-    sync_opts(mut app, mock_on)
+    sync_opts(mut app)
     refresh_snap(mut app, true)
-    if mock_on && mock_sel_row >= 0i64 {
-        // 504 is the captured virtual row index; map it to the row's PID (or
-        // fall back to using the value directly as a PID).
-        let sr_u: u32 = mock_sel_row.to_u32()
-        let sk: i64 = c_i64(200u32, sr_u, 0u32)
-        if sk == 1i64 || sk == 2i64 {
-            let spid: i64 = c_i64(200u32, sr_u, 1u32)
-            if spid > 0i64 {
-                app.proc_sel_pid = spid.to_u64()
-                app.proc_sel_grp = c_i64(200u32, sr_u, 6u32).to_u64()
-            }
-        }
-    }
     sync_selection_flags(mut app)
     let si0: u32 = sync_icons(mut sh, mut app, mut icon_revs)
     let pending_icons: bool = (si0 / 2u32) >= 16u32
-    if mock_on {
-        // Drain every mock icon before frame 0 so no icon loads late.
-        let icon_guard: u32 = 0u32
-        while pending_icons && icon_guard < 32u32 {
-            let sr_m: u32 = sync_icons(mut sh, mut app, mut icon_revs)
-            pending_icons = (sr_m / 2u32) >= 16u32
-            icon_guard += 1u32
-        }
-    }
     let ig0: i64 = c_i64(118u32, 0u32, 0u32)
     let last_icon_gen: i64 = if pending_icons { -1i64 } else { ig0 }
     let last_tab_v: u32 = tab_to_u32(app.tab)
@@ -3622,8 +3551,8 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
 
         let mxi: i64 = c_i64(16u32, 0u32, 0u32)
         let myi: i64 = c_i64(17u32, 0u32, 0u32)
-        let mx: f32 = if mxi < -1000i64 { if mock_on && mock_mx >= 0.0 { mock_mx } else { -100.0 } } else { mxi.to_f32() }
-        let my: f32 = if myi < -1000i64 { if mock_on && mock_my >= 0.0 { mock_my } else { -100.0 } } else { myi.to_f32() }
+        let mx: f32 = if mxi < -1000i64 { -100.0 } else { mxi.to_f32() }
+        let my: f32 = if myi < -1000i64 { -100.0 } else { myi.to_f32() }
         let lbtn: bool = c_i64(42u32, 0u32, 0u32) != 0i64
         let old_mx: f32 = app.mouse_x
         let old_my: f32 = app.mouse_y
@@ -3826,7 +3755,7 @@ pub fn run() -> u8 needs { ui.WindowHost, TmHost } {
             dirty = true
         }
         if app.opts_dirty || app.col_order_dirty {
-            sync_opts(mut app, mock_on)
+            sync_opts(mut app)
             app.opts_dirty = false
             dirty = true
         }
